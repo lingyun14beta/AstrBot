@@ -301,6 +301,23 @@ def _clear_star_runtime_state():
     star_manager_module.star_handlers_registry.clear()
 
 
+def _write_plugin_directory(
+    plugin_root: Path,
+    dir_name: str,
+    manifest: dict[str, Any],
+    source: str,
+) -> Path:
+    """Write a plugin directory with its manifest and main module."""
+    directory = plugin_root / dir_name
+    directory.mkdir(parents=True)
+    (directory / "metadata.yaml").write_text(
+        yaml.safe_dump({"desc": "Load pipeline fixture", **manifest}),
+        encoding="utf-8",
+    )
+    (directory / "main.py").write_text(source, encoding="utf-8")
+    return directory
+
+
 def _build_load_mock(events):
     async def mock_load(specified_dir_name=None, ignore_version_check=False):
         del ignore_version_check
@@ -463,6 +480,27 @@ async def resource_preferences(tmp_path, monkeypatch):
     finally:
         await preferences.close()
         await database.engine.dispose()
+
+
+@pytest.fixture
+def plugin_namespace(plugin_manager_pm, monkeypatch):
+    """Expose the temporary plugin store as the ``data.plugins`` package."""
+    plugin_root = Path(plugin_manager_pm.plugin_store_path)
+    data = ModuleType("data")
+    data.__path__ = [str(plugin_root.parent)]
+    plugins = ModuleType("data.plugins")
+    plugins.__path__ = [str(plugin_root)]
+    data.plugins = plugins
+    monkeypatch.setitem(sys.modules, "data", data)
+    monkeypatch.setitem(sys.modules, "data.plugins", plugins)
+    _clear_star_runtime_state()
+    try:
+        yield plugin_root
+    finally:
+        for key in list(sys.modules):
+            if key == "data.plugins" or key.startswith("data.plugins."):
+                sys.modules.pop(key, None)
+        _clear_star_runtime_state()
 
 
 # --- Tests ---
@@ -3746,3 +3784,161 @@ async def test_import_plugin_uses_install_import_guard_without_deadlocking_on_in
 
     assert module is sentinel_module
     assert events == ["import-1", "install", "import-2"]
+
+
+# --- load pipeline characterization tests ---
+
+
+@pytest.mark.asyncio
+async def test_load_orders_provider_before_consumer_and_skips_disabled_plugin(
+    plugin_manager_pm: PluginManager,
+    resource_preferences,
+    plugin_namespace: Path,
+    monkeypatch,
+):
+    """Load initializes dependencies first and leaves disabled plugins inactive."""
+    _write_plugin_directory(
+        plugin_namespace,
+        "provider",
+        {"name": "provider", "author": "Local", "version": "1.0.0"},
+        "from astrbot.api.star import Star\n\nclass Provider(Star):\n    pass\n",
+    )
+    _write_plugin_directory(
+        plugin_namespace,
+        "consumer",
+        {
+            "name": "consumer",
+            "author": "Local",
+            "version": "1.0.0",
+            "dependencies": {"local/provider": ">=1"},
+        },
+        "from astrbot.api.star import Star\n\nclass Consumer(Star):\n    pass\n",
+    )
+    _write_plugin_directory(
+        plugin_namespace,
+        "disabled",
+        {"name": "disabled", "author": "Local", "version": "1.0.0"},
+        "from astrbot.api.star import Star\n\nclass Disabled(Star):\n    pass\n",
+    )
+    disabled_module_path = "data.plugins.disabled.main"
+    await resource_preferences.global_put("inactivated_plugins", [disabled_module_path])
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [
+            {"pname": "consumer", "module": "main"},
+            {"pname": "provider", "module": "main"},
+            {"pname": "disabled", "module": "main"},
+        ],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+
+    success, error = await plugin_manager_pm.load()
+
+    assert (success, error) == (True, None)
+    provider = star_manager_module.star_map["data.plugins.provider.main"]
+    consumer = star_manager_module.star_map["data.plugins.consumer.main"]
+    disabled = star_manager_module.star_map[disabled_module_path]
+    assert provider.activated is True
+    assert provider.initialized is True
+    assert consumer.activated is True
+    assert consumer.initialized is True
+    assert star_manager_module.star_registry.index(
+        provider
+    ) < star_manager_module.star_registry.index(consumer)
+    assert disabled.activated is False
+    assert disabled.star_cls is None
+    assert disabled.initialized is False
+    assert await resource_preferences.global_get("inactivated_plugins") == [
+        disabled_module_path
+    ]
+
+
+@pytest.mark.asyncio
+async def test_load_records_failed_plugin_and_returns_failure_info(
+    plugin_manager_pm: PluginManager,
+    resource_preferences,
+    plugin_namespace: Path,
+    monkeypatch,
+):
+    """Initialization failures populate the failure record and return message."""
+    _write_plugin_directory(
+        plugin_namespace,
+        "broken",
+        {
+            "name": "broken",
+            "author": "Local",
+            "version": "1.0.0",
+            "desc": "Broken plugin",
+        },
+        "from astrbot.api.star import Star\n\n"
+        "class Broken(Star):\n"
+        "    async def initialize(self):\n"
+        "        raise RuntimeError('boom')\n",
+    )
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [{"pname": "broken", "module": "main"}],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+
+    success, error = await plugin_manager_pm.load()
+
+    assert success is False
+    assert isinstance(error, str)
+    assert error == plugin_manager_pm.failed_plugin_info
+    assert "broken" in error
+    assert "boom" in error
+    record = plugin_manager_pm.failed_plugin_dict["broken"]
+    assert record["name"] == "broken"
+    assert record["error"] == "boom"
+    assert record["version"] == "1.0.0"
+    assert record["plugin_id"] == "local/broken"
+    assert record["reserved"] is False
+    assert "RuntimeError: boom" in record["traceback"]
+    assert "data.plugins.broken.main" not in star_manager_module.star_map
+    assert not star_manager_module.star_registry
+
+
+@pytest.mark.asyncio
+async def test_load_notifies_on_plugin_loaded_after_initialize_in_hook_order(
+    plugin_manager_pm: PluginManager,
+    resource_preferences,
+    plugin_namespace: Path,
+    monkeypatch,
+):
+    """OnPluginLoaded hooks run after initialize in registration order."""
+    _write_plugin_directory(
+        plugin_namespace,
+        "hook_demo",
+        {"name": "hook_demo", "author": "Local", "version": "1.0.0"},
+        "from astrbot.api.event import filter\n"
+        "from astrbot.api.star import Star\n\n"
+        "events = []\n\n"
+        "class HookDemo(Star):\n"
+        "    async def initialize(self):\n"
+        "        events.append('initialize')\n\n"
+        "    @filter.on_plugin_loaded()\n"
+        "    async def first(self, metadata):\n"
+        "        events.append(('first', metadata.name, metadata.initialized))\n\n"
+        "    @filter.on_plugin_loaded()\n"
+        "    async def second(self, metadata):\n"
+        "        events.append(('second', metadata.name, metadata.initialized))\n",
+    )
+    module_path = "data.plugins.hook_demo.main"
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [{"pname": "hook_demo", "module": "main"}],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+
+    success, error = await plugin_manager_pm.load(specified_dir_name="hook_demo")
+
+    assert (success, error) == (True, None)
+    assert sys.modules[module_path].events == [
+        "initialize",
+        ("first", "hook_demo", True),
+        ("second", "hook_demo", True),
+    ]
