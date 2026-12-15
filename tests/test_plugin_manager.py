@@ -1,6 +1,7 @@
 import asyncio
 import errno
 import functools
+import inspect
 import json
 import os
 import shutil
@@ -3973,6 +3974,9 @@ async def test_load_propagates_plugin_cancellation_instead_of_recording_failure(
         await plugin_manager_pm.load(specified_dir_name="cancelled")
 
     assert "cancelled" not in plugin_manager_pm.failed_plugin_dict
+    assert "data.plugins.cancelled.main" not in star_manager_module.star_map
+    assert not star_manager_module.star_registry
+    assert "data.plugins.cancelled.main" not in sys.modules
 
 
 @pytest.mark.asyncio
@@ -4150,3 +4154,85 @@ async def test_load_binds_legacy_plugin_handlers_through_shared_pipeline(
     assert isinstance(command_handler.handler, functools.partial)
     assert command_handler.handler.func is module.Main.legacy_command
     assert command_handler.handler.args == (metadata.star_cls,)
+
+
+@pytest.mark.asyncio
+async def test_load_keeps_legacy_registered_bound_method_handlers_unwrapped(
+    plugin_manager_pm: PluginManager,
+    mock_context,
+    resource_preferences,
+    plugin_namespace: Path,
+    monkeypatch,
+):
+    """Legacy bound-method handlers and tools are not bound a second time."""
+    module_path = "data.plugins.legacy_bound.main"
+    _write_plugin_directory(
+        plugin_namespace,
+        "legacy_bound",
+        {"name": "legacy_bound", "author": "Local", "version": "1.0.0"},
+        "from astrbot.api.event import filter\n\n"
+        "@filter.command('legacy_top_level')\n"
+        "async def top_level(event):\n"
+        "    return event\n\n"
+        "class Main:\n"
+        "    def __init__(self, context):\n"
+        "        self.context = context\n"
+        "        context.register_commands(\n"
+        "            'legacy_bound', 'legacy_cmd', 'desc', 1, self.cmd\n"
+        "        )\n"
+        "        context.register_llm_tool('legacy_tool', [], 'desc', self.tool)\n\n"
+        "    @filter.command('legacy_class')\n"
+        "    async def class_cmd(self, event):\n"
+        "        return event\n\n"
+        "    async def cmd(self, event):\n"
+        "        return event\n\n"
+        "    async def tool(self, event):\n"
+        "        return event\n",
+    )
+    llm_tools = cast(Any, star_manager_module.llm_tools)
+    original_func_list = llm_tools.func_list
+    llm_tools.func_list = []
+    monkeypatch.setattr(plugin_manager_pm, "context", mock_context)
+    monkeypatch.setattr(
+        mock_context.provider_manager,
+        "llm_tools",
+        star_manager_module.llm_tools,
+    )
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [{"pname": "legacy_bound", "module": "main"}],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+    try:
+        success, error = await plugin_manager_pm.load(
+            specified_dir_name="legacy_bound"
+        )
+
+        assert (success, error) == (True, None)
+        metadata = star_manager_module.star_map[module_path]
+        module = sys.modules[module_path]
+        handlers = {
+            handler.handler_name: handler
+            for handler in star_manager_module.star_handlers_registry.get_handlers_by_module_name(
+                module_path,
+            )
+        }
+        assert isinstance(handlers["class_cmd"].handler, functools.partial)
+        assert handlers["class_cmd"].handler.args == (metadata.star_cls,)
+        assert handlers["top_level"].handler is module.top_level
+        for name in ("cmd", "tool"):
+            registered = handlers[name].handler
+            assert inspect.ismethod(registered)
+            assert registered.__self__ is metadata.star_cls
+            assert registered.__func__ is getattr(module.Main, name)
+        tool = next(
+            item
+            for item in star_manager_module.llm_tools.func_list
+            if item.name == "legacy_tool"
+        )
+        assert inspect.ismethod(tool.handler)
+        assert tool.handler.__self__ is metadata.star_cls
+        assert tool.handler.__func__ is module.Main.tool
+    finally:
+        llm_tools.func_list = original_func_list

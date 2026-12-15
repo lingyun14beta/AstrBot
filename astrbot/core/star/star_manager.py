@@ -1672,12 +1672,46 @@ class PluginManager:
         return plugin_cls(context=self.context)
 
     @staticmethod
-    def _bind_handlers(metadata: StarMetadata, plugin_disabled: bool):
+    def _should_bind_handler(
+        raw_handler,
+        plugin_cls: type | None,
+        *,
+        bind_module_handlers: bool,
+    ) -> bool:
+        """Check whether a handler still needs a plugin instance bound.
+
+        Args:
+            raw_handler: Handler callable with any previous partial unwrapped.
+            plugin_cls: Plugin class that owns the loaded module.
+            bind_module_handlers: Whether module-level handlers are bound too.
+
+        Returns:
+            Whether the handler should be wrapped with the plugin instance.
+        """
+        if getattr(raw_handler, "__self__", None) is not None:
+            return False
+        if bind_module_handlers:
+            return True
+        if plugin_cls is None:
+            return False
+        name = getattr(raw_handler, "__name__", None)
+        return bool(
+            name and inspect.getattr_static(plugin_cls, name, None) is raw_handler
+        )
+
+    def _bind_handlers(
+        self,
+        metadata: StarMetadata,
+        plugin_disabled: bool,
+        *,
+        bind_module_handlers: bool = True,
+    ):
         """Rebind handlers registered by a plugin module to its new instance.
 
         Args:
             metadata: Metadata of the plugin being loaded.
             plugin_disabled: Whether the plugin is disabled.
+            bind_module_handlers: Whether module-level handlers are bound too.
 
         Returns:
             The handlers registered by the plugin module.
@@ -1694,7 +1728,15 @@ class PluginManager:
                 else handler.handler
             )
             handler.handler = raw_handler
-            if not plugin_disabled and metadata.star_cls is not None:
+            if (
+                not plugin_disabled
+                and metadata.star_cls is not None
+                and self._should_bind_handler(
+                    raw_handler,
+                    metadata.star_cls_type,
+                    bind_module_handlers=bind_module_handlers,
+                )
+            ):
                 handler.handler = functools.partial(
                     raw_handler,
                     metadata.star_cls,
@@ -1740,6 +1782,8 @@ class PluginManager:
         metadata: StarMetadata,
         plugin_disabled: bool,
         inactivated_llm_tools: list,
+        *,
+        bind_module_handlers: bool = True,
     ) -> None:
         """Rebind decorator-registered LLM tools and refresh their activation.
 
@@ -1747,6 +1791,7 @@ class PluginManager:
             metadata: Metadata of the plugin being loaded.
             plugin_disabled: Whether the plugin is disabled.
             inactivated_llm_tools: Persisted inactive tool names.
+            bind_module_handlers: Whether module-level handlers are bound too.
         """
         # Apply the same idempotent binding lifecycle to LLM tools.
         for func_tool in llm_tools.func_list:
@@ -1765,7 +1810,15 @@ class PluginManager:
                     )
                     ft.handler_module_path = metadata.module_path
                     ft.handler = raw_handler
-                    if not plugin_disabled and metadata.star_cls is not None:
+                    if (
+                        not plugin_disabled
+                        and metadata.star_cls is not None
+                        and self._should_bind_handler(
+                            raw_handler,
+                            metadata.star_cls_type,
+                            bind_module_handlers=bind_module_handlers,
+                        )
+                    ):
                         ft.handler = functools.partial(
                             raw_handler,
                             metadata.star_cls,
@@ -2007,7 +2060,8 @@ class PluginManager:
                 )
                 logo_path = os.path.join(plugin_dir_path, self.logo_fname)
 
-                if path in star_map:
+                registered_by_decorator = path in star_map
+                if registered_by_decorator:
                     # 通过 __init__subclass__ 注册插件
                     metadata = star_map[path]
                     plugin_cls = metadata.star_cls_type
@@ -2094,7 +2148,11 @@ class PluginManager:
                     f"插件 {metadata.name} 的模块路径为空。"
                 )
 
-                related_handlers = self._bind_handlers(metadata, plugin_disabled)
+                related_handlers = self._bind_handlers(
+                    metadata,
+                    plugin_disabled,
+                    bind_module_handlers=registered_by_decorator,
+                )
 
                 # resolve_view() below reads `activated` to decide whether the
                 # plugin is available, but that flag is only refreshed from
@@ -2112,6 +2170,7 @@ class PluginManager:
                     metadata,
                     plugin_disabled,
                     load_context.inactivated_llm_tools,
+                    bind_module_handlers=registered_by_decorator,
                 )
 
                 # 禁用/启用插件
@@ -2151,6 +2210,11 @@ class PluginManager:
                     error_trace=errors,
                     plugin_logger=plugin_logger,
                 )
+            except BaseException:
+                # Clean up partially loaded state before propagating cancellation
+                # or interpreter exit signals.
+                self._cleanup_plugin_state(root_dir_name, reserved)
+                raise
 
         return await self._flush_load_state(
             load_context,
