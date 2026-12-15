@@ -3942,3 +3942,163 @@ async def test_load_notifies_on_plugin_loaded_after_initialize_in_hook_order(
         ("first", "hook_demo", True),
         ("second", "hook_demo", True),
     ]
+
+
+@pytest.mark.asyncio
+async def test_load_propagates_plugin_cancellation_instead_of_recording_failure(
+    plugin_manager_pm: PluginManager,
+    resource_preferences,
+    plugin_namespace: Path,
+    monkeypatch,
+):
+    """Cancellation escapes load() instead of becoming a plugin failure."""
+    _write_plugin_directory(
+        plugin_namespace,
+        "cancelled",
+        {"name": "cancelled", "author": "Local", "version": "1.0.0"},
+        "import asyncio\n\n"
+        "from astrbot.api.star import Star\n\n"
+        "class Cancelled(Star):\n"
+        "    async def initialize(self):\n"
+        "        raise asyncio.CancelledError\n",
+    )
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [{"pname": "cancelled", "module": "main"}],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+
+    with pytest.raises(asyncio.CancelledError):
+        await plugin_manager_pm.load(specified_dir_name="cancelled")
+
+    assert "cancelled" not in plugin_manager_pm.failed_plugin_dict
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("plugin_kind", ["decorated", "legacy"])
+async def test_load_does_not_retry_plugin_constructor_after_real_type_error(
+    plugin_manager_pm: PluginManager,
+    resource_preferences,
+    plugin_namespace: Path,
+    tmp_path: Path,
+    monkeypatch,
+    plugin_kind: str,
+):
+    """Constructor TypeError propagates instead of retrying without config."""
+    calls_path = tmp_path / "constructor_calls.txt"
+    class_name = "Demo(Star)" if plugin_kind == "decorated" else "Main"
+    import_line = (
+        "from astrbot.api.star import Star\n\n" if plugin_kind == "decorated" else ""
+    )
+    super_line = (
+        "        super().__init__(context)\n" if plugin_kind == "decorated" else ""
+    )
+    directory = _write_plugin_directory(
+        plugin_namespace,
+        "type_error_demo",
+        {"name": "type_error_demo", "author": "Local", "version": "1.0.0"},
+        "from pathlib import Path\n\n"
+        f"{import_line}"
+        f"CALLS_PATH = Path({str(calls_path)!r})\n\n"
+        f"class {class_name}:\n"
+        "    def __init__(self, context, config=None):\n"
+        "        with CALLS_PATH.open('a', encoding='utf-8') as f:\n"
+        "            f.write('config' if config is not None else 'no_config')\n"
+        "            f.write('\\n')\n"
+        "        if config is not None:\n"
+        "            raise TypeError('plugin init bug')\n"
+        f"{super_line}",
+    )
+    (directory / "_conf_schema.json").write_text(
+        json.dumps({"message": {"type": "string", "default": "hi"}}),
+        encoding="utf-8",
+    )
+    config_path = tmp_path / "config"
+    config_path.mkdir()
+    monkeypatch.setattr(plugin_manager_pm, "plugin_config_path", str(config_path))
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [{"pname": "type_error_demo", "module": "main"}],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+
+    success, error = await plugin_manager_pm.load(specified_dir_name="type_error_demo")
+
+    assert success is False
+    assert "plugin init bug" in error
+    assert calls_path.read_text(encoding="utf-8").splitlines() == ["config"]
+    record = plugin_manager_pm.failed_plugin_dict["type_error_demo"]
+    assert "plugin init bug" in record["error"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("plugin_kind", ["decorated", "legacy"])
+@pytest.mark.parametrize("accepts_config", [True, False])
+async def test_load_passes_config_only_to_constructors_that_accept_it(
+    plugin_manager_pm: PluginManager,
+    resource_preferences,
+    plugin_namespace: Path,
+    tmp_path: Path,
+    monkeypatch,
+    plugin_kind: str,
+    accepts_config: bool,
+):
+    """Config reaches accepting constructors and legacy-style ones still load."""
+    calls_path = tmp_path / "constructor_calls.txt"
+    class_name = "Demo(Star)" if plugin_kind == "decorated" else "Main"
+    import_line = (
+        "from astrbot.api.star import Star\n\n" if plugin_kind == "decorated" else ""
+    )
+    super_line = (
+        "        super().__init__(context, config)\n"
+        if plugin_kind == "decorated" and accepts_config
+        else (
+            "        super().__init__(context)\n" if plugin_kind == "decorated" else ""
+        )
+    )
+    if accepts_config:
+        constructor = (
+            "    def __init__(self, context, config=None):\n"
+            "        with CALLS_PATH.open('a', encoding='utf-8') as f:\n"
+            "            f.write(f\"config:{config['message']}\\n\")\n"
+            f"{super_line}"
+        )
+        expected_call = "config:hi"
+    else:
+        constructor = (
+            "    def __init__(self, context):\n"
+            "        with CALLS_PATH.open('a', encoding='utf-8') as f:\n"
+            "            f.write('no_config\\n')\n"
+            f"{super_line}"
+        )
+        expected_call = "no_config"
+    directory = _write_plugin_directory(
+        plugin_namespace,
+        "config_demo",
+        {"name": "config_demo", "author": "Local", "version": "1.0.0"},
+        "from pathlib import Path\n\n"
+        f"{import_line}"
+        f"CALLS_PATH = Path({str(calls_path)!r})\n\n"
+        f"class {class_name}:\n"
+        f"{constructor}",
+    )
+    (directory / "_conf_schema.json").write_text(
+        json.dumps({"message": {"type": "string", "default": "hi"}}),
+        encoding="utf-8",
+    )
+    config_path = tmp_path / "config"
+    config_path.mkdir()
+    monkeypatch.setattr(plugin_manager_pm, "plugin_config_path", str(config_path))
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [{"pname": "config_demo", "module": "main"}],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+
+    success, error = await plugin_manager_pm.load(specified_dir_name="config_demo")
+
+    assert (success, error) == (True, None)
+    assert calls_path.read_text(encoding="utf-8").splitlines() == [expected_call]

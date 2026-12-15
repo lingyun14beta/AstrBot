@@ -1186,6 +1186,46 @@ class PluginManager:
 
         return record
 
+    def _record_plugin_failure(
+        self,
+        *,
+        root_dir_name: str,
+        plugin_dir_path: str,
+        reserved: bool,
+        error: Exception,
+        error_trace: str,
+        plugin_logger: logging.LoggerAdapter,
+        import_failure: bool = False,
+    ) -> None:
+        """Log a plugin load failure, record it, and clean up partial state.
+
+        Args:
+            root_dir_name: Installation directory name of the failed plugin.
+            plugin_dir_path: Absolute plugin directory path.
+            reserved: Whether the plugin is a built-in reserved plugin.
+            error: Exception raised while loading the plugin.
+            error_trace: Formatted traceback of the failure.
+            plugin_logger: Logger scoped to the failing plugin.
+            import_failure: Whether the failure happened while importing the
+                plugin module.
+        """
+        if import_failure:
+            plugin_logger.error(error_trace)
+            plugin_logger.error(f"Failed to import plugin {root_dir_name}: {error!s}")
+        else:
+            plugin_logger.error(f"----- Failed to load plugin {root_dir_name} -----")
+            for line in error_trace.split("\n"):
+                plugin_logger.error(f"| {line}")
+            plugin_logger.error("----------------------------------")
+        self.failed_plugin_dict[root_dir_name] = self._build_failed_plugin_record(
+            root_dir_name=root_dir_name,
+            plugin_dir_path=plugin_dir_path,
+            reserved=reserved,
+            error=error,
+            error_trace=error_trace,
+        )
+        self._cleanup_plugin_state(root_dir_name, reserved)
+
     def _rebuild_failed_plugin_info(self) -> None:
         if not self.failed_plugin_dict:
             self.failed_plugin_info = ""
@@ -1254,6 +1294,33 @@ class PluginManager:
             )
             and not module_path.endswith(("astrbot.builtin_stars", "data.plugins"))
         )
+
+    @staticmethod
+    def _plugin_accepts_config(plugin_cls: type) -> bool:
+        """Check whether a plugin constructor accepts the ``config`` keyword.
+
+        Args:
+            plugin_cls: Plugin class about to be instantiated.
+
+        Returns:
+            Whether passing ``config=...`` matches the constructor signature.
+            Constructors that accept ``**kwargs`` are treated as accepting it.
+        """
+        try:
+            parameters = inspect.signature(plugin_cls).parameters
+        except (TypeError, ValueError):
+            # Builtins and classes without an introspectable signature keep the
+            # previous behavior of passing the configuration.
+            return True
+        for name, parameter in parameters.items():
+            if parameter.kind is inspect.Parameter.VAR_KEYWORD:
+                return True
+            if name == "config" and parameter.kind in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            ):
+                return True
+        return False
 
     @classmethod
     def _iter_plugin_llm_tools(
@@ -1567,21 +1634,16 @@ class PluginManager:
                     )
                 except Exception as e:
                     error_trace = traceback.format_exc()
-                    plugin_logger.error(error_trace)
-                    plugin_logger.error(
-                        f"Failed to import plugin {root_dir_name}: {e!s}"
-                    )
                     has_load_error = True
-                    self.failed_plugin_dict[root_dir_name] = (
-                        self._build_failed_plugin_record(
-                            root_dir_name=root_dir_name,
-                            plugin_dir_path=plugin_dir_path,
-                            reserved=reserved,
-                            error=e,
-                            error_trace=error_trace,
-                        )
+                    self._record_plugin_failure(
+                        root_dir_name=root_dir_name,
+                        plugin_dir_path=plugin_dir_path,
+                        reserved=reserved,
+                        error=e,
+                        error_trace=error_trace,
+                        plugin_logger=plugin_logger,
+                        import_failure=True,
                     )
-                    self._cleanup_plugin_state(root_dir_name, reserved)
                     continue
 
                 # 检查 _conf_schema.json
@@ -1658,13 +1720,13 @@ class PluginManager:
                     if not plugin_disabled:
                         # 只有没有禁用插件时才实例化插件类
                         with plugin_scope(plugin_id):
-                            if plugin_config and metadata.star_cls_type:
-                                try:
+                            if metadata.star_cls_type and plugin_config:
+                                if self._plugin_accepts_config(metadata.star_cls_type):
                                     metadata.star_cls = metadata.star_cls_type(
                                         context=self.context,
                                         config=plugin_config,
                                     )
-                                except TypeError as _:
+                                else:
                                     metadata.star_cls = metadata.star_cls_type(
                                         context=self.context,
                                     )
@@ -1798,16 +1860,11 @@ class PluginManager:
 
                     if not plugin_disabled:
                         # 只有没有禁用插件时才实例化插件类
-                        if plugin_config:
-                            try:
-                                obj = plugin_cls(
-                                    context=self.context,
-                                    config=plugin_config,
-                                )  # 实例化插件类
-                            except TypeError as _:
-                                obj = plugin_cls(
-                                    context=self.context,
-                                )  # 实例化插件类
+                        if plugin_config and self._plugin_accepts_config(plugin_cls):
+                            obj = plugin_cls(
+                                context=self.context,
+                                config=plugin_config,
+                            )  # 实例化插件类
                         else:
                             obj = plugin_cls(
                                 context=self.context,
@@ -1932,25 +1989,17 @@ class PluginManager:
                 ):
                     self.failed_plugin_dict.pop(root_dir_name, None)
 
-            except BaseException as e:
-                plugin_logger.error(
-                    f"----- Failed to load plugin {root_dir_name} -----"
-                )
+            except Exception as e:
                 errors = traceback.format_exc()
-                for line in errors.split("\n"):
-                    plugin_logger.error(f"| {line}")
-                plugin_logger.error("----------------------------------")
                 has_load_error = True
-                self.failed_plugin_dict[root_dir_name] = (
-                    self._build_failed_plugin_record(
-                        root_dir_name=root_dir_name,
-                        plugin_dir_path=plugin_dir_path,
-                        reserved=reserved,
-                        error=e,
-                        error_trace=errors,
-                    )
+                self._record_plugin_failure(
+                    root_dir_name=root_dir_name,
+                    plugin_dir_path=plugin_dir_path,
+                    reserved=reserved,
+                    error=e,
+                    error_trace=errors,
+                    plugin_logger=plugin_logger,
                 )
-                self._cleanup_plugin_state(root_dir_name, reserved)
 
         if not specified_module_path and not specified_dir_name:
             if recovered_plugins is not None or recovered_switches:
