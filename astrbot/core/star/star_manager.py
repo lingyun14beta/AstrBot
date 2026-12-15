@@ -1535,24 +1535,13 @@ class PluginManager:
 
             return result
 
-    async def load(
-        self,
-        specified_module_path=None,
-        specified_dir_name=None,
-        ignore_version_check: bool = False,
-    ):
-        """载入插件。
-        当 specified_module_path 或者 specified_dir_name 不为 None 时，只载入指定的插件。
-
-        Args:
-            specified_module_path (str, optional): 指定要加载的插件模块路径。例如: "data.plugins.my_plugin.main"
-            specified_dir_name (str, optional): 指定要加载的插件目录名。例如: "my_plugin"
+    async def _read_load_state(self):
+        """Read persisted plugin state and settings for a load pass.
 
         Returns:
-            tuple: (success, error_message)
-                - success (bool): 是否全部加载成功
-                - error_message (str|None): 错误信息，成功时为 None
-
+            A tuple of inactive LLM tools, settings, command permissions,
+            recovered plugins, recovered switches, inactive plugin paths, and
+            the plugin-disabled predicate.
         """
         stored_inactive_plugins = await sp.global_get("inactivated_plugins", None)
         inactivated_llm_tools = await legacy_setting("inactivated_llm_tools", [])
@@ -1592,6 +1581,377 @@ class PluginManager:
             elif enabled is False:
                 inactivated_plugins.add(path)
             return path in inactivated_plugins
+
+        return (
+            inactivated_llm_tools,
+            settings,
+            alter_cmd,
+            recovered_plugins,
+            recovered_switches,
+            inactivated_plugins,
+            is_plugin_disabled,
+        )
+
+    def _load_plugin_config(
+        self,
+        root_dir_name: str,
+        plugin_dir_path: str,
+    ) -> AstrBotConfig | None:
+        """Load a plugin's schema-backed configuration when its schema exists.
+
+        Args:
+            root_dir_name: Installation directory name of the plugin.
+            plugin_dir_path: Absolute plugin directory path.
+
+        Returns:
+            The loaded configuration, or None when the plugin has no schema.
+        """
+        plugin_config = None
+        plugin_schema_path = os.path.join(
+            plugin_dir_path,
+            self.conf_schema_fname,
+        )
+        if os.path.exists(plugin_schema_path):
+            # 加载插件配置
+            plugin_config = AstrBotConfig(
+                config_path=os.path.join(
+                    self.plugin_config_path,
+                    f"{root_dir_name}_config.json",
+                ),
+                schema=self._load_plugin_config_schema(plugin_schema_path),
+            )
+        return plugin_config
+
+    @staticmethod
+    def _merge_manifest_metadata(
+        metadata: StarMetadata,
+        metadata_yaml: StarMetadata,
+    ) -> None:
+        """Copy manifest-declared fields onto a registered plugin entry.
+
+        Args:
+            metadata: Metadata registered while importing the plugin.
+            metadata_yaml: Metadata parsed from the plugin manifest.
+        """
+        metadata.name = metadata_yaml.name
+        metadata.author = metadata_yaml.author
+        metadata.contributors = metadata_yaml.contributors
+        metadata.links = metadata_yaml.links
+        metadata.desc = metadata_yaml.desc
+        metadata.short_desc = metadata_yaml.short_desc
+        metadata.version = metadata_yaml.version
+        metadata.repo = metadata_yaml.repo
+        metadata.display_name = metadata_yaml.display_name
+        metadata.support_platforms = metadata_yaml.support_platforms
+        metadata.astrbot_version = metadata_yaml.astrbot_version
+        metadata.views = metadata_yaml.views
+        metadata.services = metadata_yaml.services
+        metadata.i18n = metadata_yaml.i18n
+        metadata.dependencies = metadata_yaml.dependencies
+
+    def _instantiate_plugin(self, plugin_cls: type, plugin_config):
+        """Instantiate a plugin class with config when its constructor accepts it.
+
+        Args:
+            plugin_cls: Plugin class to instantiate.
+            plugin_config: Loaded plugin configuration, if any.
+
+        Returns:
+            The created plugin instance.
+        """
+        if plugin_config and self._plugin_accepts_config(plugin_cls):
+            return plugin_cls(context=self.context, config=plugin_config)
+        return plugin_cls(context=self.context)
+
+    @staticmethod
+    def _bind_handlers(metadata: StarMetadata, plugin_disabled: bool):
+        """Rebind handlers registered by a plugin module to its new instance.
+
+        Args:
+            metadata: Metadata of the plugin being loaded.
+            plugin_disabled: Whether the plugin is disabled.
+
+        Returns:
+            The handlers registered by the plugin module.
+        """
+        # Restore decorator-registered callables before binding the current
+        # instance so repeated loads cannot stack stale plugin instances.
+        related_handlers = star_handlers_registry.get_handlers_by_module_name(
+            metadata.module_path,
+        )
+        for handler in related_handlers:
+            raw_handler = (
+                handler.handler.func
+                if isinstance(handler.handler, functools.partial)
+                else handler.handler
+            )
+            handler.handler = raw_handler
+            if not plugin_disabled and metadata.star_cls is not None:
+                handler.handler = functools.partial(
+                    raw_handler,
+                    metadata.star_cls,
+                )
+        return related_handlers
+
+    @staticmethod
+    def _resolve_plugin_views(
+        metadata: StarMetadata,
+        related_handlers,
+        plugin_disabled: bool,
+    ) -> None:
+        """Resolve plugin views and validate that UI actions have handlers.
+
+        Args:
+            metadata: Metadata of the plugin being loaded.
+            related_handlers: Handlers registered by the plugin module.
+            plugin_disabled: Whether the plugin is disabled.
+        """
+        if not plugin_disabled and metadata.star_cls is not None:
+            from astrbot.core.platform.sources.webchat.message_parts_helper import (
+                resolve_view,
+            )
+            from astrbot.core.star.filter.ui_action import UIActionFilter
+
+            action_filters = [
+                item
+                for handler in related_handlers
+                for item in handler.event_filters
+                if isinstance(item, UIActionFilter)
+            ]
+            for spec in metadata.views:
+                if spec.target == "plugin_page":
+                    resolve_view(metadata.module_path, spec.name, target=spec.target)
+                for action in spec.actions:
+                    if not any(
+                        item.action_id in (None, action) for item in action_filters
+                    ):
+                        raise ValueError(f"No UI handler registered for {action}.")
+
+    def _bind_llm_tools(
+        self,
+        metadata: StarMetadata,
+        plugin_disabled: bool,
+        inactivated_llm_tools: list,
+    ) -> None:
+        """Rebind decorator-registered LLM tools and refresh their activation.
+
+        Args:
+            metadata: Metadata of the plugin being loaded.
+            plugin_disabled: Whether the plugin is disabled.
+            inactivated_llm_tools: Persisted inactive tool names.
+        """
+        # Apply the same idempotent binding lifecycle to LLM tools.
+        for func_tool in llm_tools.func_list:
+            for ft in self._iter_concrete_llm_tools(func_tool):
+                if ft.handler and (
+                    getattr(ft.handler, "__module__", None) == metadata.module_path
+                    or (
+                        isinstance(ft.handler, functools.partial)
+                        and ft.handler_module_path == metadata.module_path
+                    )
+                ):
+                    raw_handler = (
+                        ft.handler.func
+                        if isinstance(ft.handler, functools.partial)
+                        else ft.handler
+                    )
+                    ft.handler_module_path = metadata.module_path
+                    ft.handler = raw_handler
+                    if not plugin_disabled and metadata.star_cls is not None:
+                        ft.handler = functools.partial(
+                            raw_handler,
+                            metadata.star_cls,
+                        )
+                if self._is_plugin_llm_tool(ft, metadata.module_path):
+                    ft.active = (
+                        not plugin_disabled and ft.name not in inactivated_llm_tools
+                    )
+
+    @staticmethod
+    def _apply_command_permissions(
+        metadata: StarMetadata,
+        alter_cmd: dict,
+        plugin_logger: logging.LoggerAdapter,
+    ) -> None:
+        """Apply saved command permission filters to plugin handlers.
+
+        Args:
+            metadata: Metadata of the plugin being loaded.
+            alter_cmd: Persisted command permission overrides.
+            plugin_logger: Logger scoped to the plugin.
+        """
+        full_names = []
+        for handler in star_handlers_registry.get_handlers_by_module_name(
+            metadata.module_path,
+        ):
+            full_names.append(handler.handler_full_name)
+
+            # Apply only explicitly saved, valid command permissions.
+            if (
+                metadata.name in alter_cmd
+                and handler.handler_name in alter_cmd[metadata.name]
+            ):
+                cmd_type = alter_cmd[metadata.name][handler.handler_name].get(
+                    "permission",
+                )
+                if cmd_type not in COMMAND_PERMISSION_TYPES:
+                    continue
+                found_permission_filter = False
+                for filter_ in handler.event_filters:
+                    if isinstance(filter_, PermissionTypeFilter):
+                        filter_.permission_type = COMMAND_PERMISSION_TYPES[cmd_type]
+                        found_permission_filter = True
+                        break
+                if not found_permission_filter:
+                    handler.event_filters.append(
+                        PermissionTypeFilter(
+                            COMMAND_PERMISSION_TYPES[cmd_type],
+                        ),
+                    )
+
+                plugin_logger.debug(
+                    f"Inserted permission filter {cmd_type} into "
+                    f"{metadata.name}.{handler.handler_name}.",
+                )
+        metadata.star_handler_full_names = full_names
+
+    async def _initialize_plugin(self, metadata: StarMetadata) -> None:
+        """Run a plugin's initialize callback and record its initialized state.
+
+        Args:
+            metadata: Metadata of the plugin being loaded.
+        """
+        # 执行 initialize() 方法
+        if hasattr(metadata.star_cls, "initialize") and metadata.star_cls:
+            with (
+                plugin_scope(metadata.plugin_id),
+                self.context.service._lifecycle(metadata),
+            ):
+                await metadata.star_cls.initialize()
+
+        metadata.initialized = metadata.activated and metadata.star_cls is not None
+
+    async def _notify_plugin_loaded(self, metadata: StarMetadata) -> None:
+        """Notify plugins registered for the OnPluginLoaded event.
+
+        Args:
+            metadata: Metadata of the plugin that finished loading.
+        """
+        # 触发插件加载事件
+        handlers = star_handlers_registry.get_handlers_by_event_type(
+            EventType.OnPluginLoadedEvent,
+        )
+        for handler in handlers:
+            handler_plugin = star_map.get(handler.handler_module_path)
+            handler_plugin_name = (
+                handler_plugin.name if handler_plugin else None
+            ) or handler.handler_module_path
+            try:
+                logger.info(
+                    f"hook(on_plugin_loaded) -> {handler_plugin_name} - {handler.handler_name}",
+                    extra={"plugin_name": handler_plugin_name},
+                )
+                with (
+                    plugin_scope(handler_plugin.plugin_id if handler_plugin else None),
+                    self.context.service._lifecycle(),
+                ):
+                    await handler.handler(metadata)
+            except Exception:
+                logger.error(
+                    traceback.format_exc(),
+                    extra={"plugin_name": handler_plugin_name},
+                )
+
+    async def _flush_load_state(
+        self,
+        *,
+        specified_module_path: str | None,
+        specified_dir_name: str | None,
+        recovered_plugins: list | None,
+        recovered_switches: dict[str, bool],
+        inactivated_llm_tools: list,
+        inactivated_plugins: set[str],
+        settings: dict,
+        has_load_error: bool,
+    ) -> tuple[bool, str | None]:
+        """Persist load state, synchronize tools and commands, and report result.
+
+        Args:
+            specified_module_path: Module path restriction for this load pass.
+            specified_dir_name: Directory name restriction for this load pass.
+            recovered_plugins: Legacy disabled plugin list, if recovered.
+            recovered_switches: Legacy plugin switches recovered from settings.
+            inactivated_llm_tools: Persisted inactive tool names.
+            inactivated_plugins: Inactive plugin module paths.
+            settings: Resource settings used for tool activation.
+            has_load_error: Whether any plugin failed to load.
+
+        Returns:
+            The load result tuple of success and error message.
+        """
+        if not specified_module_path and not specified_dir_name:
+            if recovered_plugins is not None or recovered_switches:
+                await sp.global_put("inactivated_plugins", sorted(inactivated_plugins))
+            inactivated_llm_tools = (
+                await self._migrate_legacy_plugin_tool_inactivation_state(
+                    inactivated_llm_tools,
+                    list(inactivated_plugins),
+                )
+            )
+        inactive_tool_names = set(inactivated_llm_tools)
+        for func_tool in llm_tools.func_list:
+            for concrete_tool in self._iter_concrete_llm_tools(func_tool):
+                owner = star_map.get(concrete_tool.handler_module_path)
+                scoped = settings.get(tool_ref(concrete_tool).key, {})
+                if owner is not None and not owner.activated:
+                    concrete_tool.active = False
+                elif "enabled" in scoped:
+                    concrete_tool.active = scoped["enabled"]
+                elif concrete_tool.name in inactive_tool_names:
+                    concrete_tool.active = False
+
+        # 清除 pip.main 导致的多余的 logging handlers
+        for handler in logging.root.handlers[:]:
+            logging.root.removeHandler(handler)
+        try:
+            await sync_command_configs()
+        except Exception as e:
+            logger.error(f"Failed to synchronize command configuration: {e!s}")
+            logger.error(traceback.format_exc())
+
+        self._rebuild_failed_plugin_info()
+        if has_load_error:
+            return False, self.failed_plugin_info
+        return True, None
+
+    async def load(
+        self,
+        specified_module_path=None,
+        specified_dir_name=None,
+        ignore_version_check: bool = False,
+    ):
+        """载入插件。
+        当 specified_module_path 或者 specified_dir_name 不为 None 时，只载入指定的插件。
+
+        Args:
+            specified_module_path (str, optional): 指定要加载的插件模块路径。例如: "data.plugins.my_plugin.main"
+            specified_dir_name (str, optional): 指定要加载的插件目录名。例如: "my_plugin"
+
+        Returns:
+            tuple: (success, error_message)
+                - success (bool): 是否全部加载成功
+                - error_message (str|None): 错误信息，成功时为 None
+
+        """
+        (
+            inactivated_llm_tools,
+            settings,
+            alter_cmd,
+            recovered_plugins,
+            recovered_switches,
+            inactivated_plugins,
+            is_plugin_disabled,
+        ) = await self._read_load_state()
 
         plugin_modules = self._get_plugin_modules()
         if plugin_modules is None:
@@ -1647,20 +2007,10 @@ class PluginManager:
                     continue
 
                 # 检查 _conf_schema.json
-                plugin_config = None
-                plugin_schema_path = os.path.join(
+                plugin_config = self._load_plugin_config(
+                    root_dir_name,
                     plugin_dir_path,
-                    self.conf_schema_fname,
                 )
-                if os.path.exists(plugin_schema_path):
-                    # 加载插件配置
-                    plugin_config = AstrBotConfig(
-                        config_path=os.path.join(
-                            self.plugin_config_path,
-                            f"{root_dir_name}_config.json",
-                        ),
-                        schema=self._load_plugin_config_schema(plugin_schema_path),
-                    )
                 logo_path = os.path.join(plugin_dir_path, self.logo_fname)
 
                 if path in star_map:
@@ -1668,21 +2018,7 @@ class PluginManager:
                     metadata = star_map[path]
 
                     if metadata_yaml:
-                        metadata.name = metadata_yaml.name
-                        metadata.author = metadata_yaml.author
-                        metadata.contributors = metadata_yaml.contributors
-                        metadata.links = metadata_yaml.links
-                        metadata.desc = metadata_yaml.desc
-                        metadata.short_desc = metadata_yaml.short_desc
-                        metadata.version = metadata_yaml.version
-                        metadata.repo = metadata_yaml.repo
-                        metadata.display_name = metadata_yaml.display_name
-                        metadata.support_platforms = metadata_yaml.support_platforms
-                        metadata.astrbot_version = metadata_yaml.astrbot_version
-                        metadata.views = metadata_yaml.views
-                        metadata.services = metadata_yaml.services
-                        metadata.i18n = metadata_yaml.i18n
-                        metadata.dependencies = metadata_yaml.dependencies
+                        self._merge_manifest_metadata(metadata, metadata_yaml)
                     elif candidate.error:
                         plugin_logger.warning(
                             f"Failed to load metadata for plugin {root_dir_name}: "
@@ -1720,19 +2056,10 @@ class PluginManager:
                     if not plugin_disabled:
                         # 只有没有禁用插件时才实例化插件类
                         with plugin_scope(plugin_id):
-                            if metadata.star_cls_type and plugin_config:
-                                if self._plugin_accepts_config(metadata.star_cls_type):
-                                    metadata.star_cls = metadata.star_cls_type(
-                                        context=self.context,
-                                        config=plugin_config,
-                                    )
-                                else:
-                                    metadata.star_cls = metadata.star_cls_type(
-                                        context=self.context,
-                                    )
-                            elif metadata.star_cls_type:
-                                metadata.star_cls = metadata.star_cls_type(
-                                    context=self.context,
+                            if metadata.star_cls_type:
+                                metadata.star_cls = self._instantiate_plugin(
+                                    metadata.star_cls_type,
+                                    plugin_config,
                                 )
 
                         if metadata.star_cls:
@@ -1751,25 +2078,7 @@ class PluginManager:
                         f"插件 {metadata.name} 的模块路径为空。"
                     )
 
-                    # Restore decorator-registered callables before binding the current
-                    # instance so repeated loads cannot stack stale plugin instances.
-                    related_handlers = (
-                        star_handlers_registry.get_handlers_by_module_name(
-                            metadata.module_path,
-                        )
-                    )
-                    for handler in related_handlers:
-                        raw_handler = (
-                            handler.handler.func
-                            if isinstance(handler.handler, functools.partial)
-                            else handler.handler
-                        )
-                        handler.handler = raw_handler
-                        if not plugin_disabled and metadata.star_cls is not None:
-                            handler.handler = functools.partial(
-                                raw_handler,
-                                metadata.star_cls,
-                            )
+                    related_handlers = self._bind_handlers(metadata, plugin_disabled)
 
                     # resolve_view() below reads `activated` to decide whether the
                     # plugin is available, but that flag is only refreshed from
@@ -1778,63 +2087,16 @@ class PluginManager:
                     # previous False and rejects the view as unavailable.
                     metadata.activated = not plugin_disabled
 
-                    if not plugin_disabled and metadata.star_cls is not None:
-                        from astrbot.core.platform.sources.webchat.message_parts_helper import (
-                            resolve_view,
-                        )
-                        from astrbot.core.star.filter.ui_action import UIActionFilter
-
-                        action_filters = [
-                            item
-                            for handler in related_handlers
-                            for item in handler.event_filters
-                            if isinstance(item, UIActionFilter)
-                        ]
-                        for spec in metadata.views:
-                            if spec.target == "plugin_page":
-                                resolve_view(
-                                    metadata.module_path, spec.name, target=spec.target
-                                )
-                            for action in spec.actions:
-                                if not any(
-                                    item.action_id in (None, action)
-                                    for item in action_filters
-                                ):
-                                    raise ValueError(
-                                        f"No UI handler registered for {action}."
-                                    )
-
-                    # Apply the same idempotent binding lifecycle to LLM tools.
-                    for func_tool in llm_tools.func_list:
-                        for ft in self._iter_concrete_llm_tools(func_tool):
-                            if ft.handler and (
-                                getattr(ft.handler, "__module__", None)
-                                == metadata.module_path
-                                or (
-                                    isinstance(ft.handler, functools.partial)
-                                    and ft.handler_module_path == metadata.module_path
-                                )
-                            ):
-                                raw_handler = (
-                                    ft.handler.func
-                                    if isinstance(ft.handler, functools.partial)
-                                    else ft.handler
-                                )
-                                ft.handler_module_path = metadata.module_path
-                                ft.handler = raw_handler
-                                if (
-                                    not plugin_disabled
-                                    and metadata.star_cls is not None
-                                ):
-                                    ft.handler = functools.partial(
-                                        raw_handler,
-                                        metadata.star_cls,
-                                    )
-                            if self._is_plugin_llm_tool(ft, metadata.module_path):
-                                ft.active = (
-                                    not plugin_disabled
-                                    and ft.name not in inactivated_llm_tools
-                                )
+                    self._resolve_plugin_views(
+                        metadata,
+                        related_handlers,
+                        plugin_disabled,
+                    )
+                    self._bind_llm_tools(
+                        metadata,
+                        plugin_disabled,
+                        inactivated_llm_tools,
+                    )
 
                 else:
                     # v3.4.0 以前的方式注册插件
@@ -1860,15 +2122,10 @@ class PluginManager:
 
                     if not plugin_disabled:
                         # 只有没有禁用插件时才实例化插件类
-                        if plugin_config and self._plugin_accepts_config(plugin_cls):
-                            obj = plugin_cls(
-                                context=self.context,
-                                config=plugin_config,
-                            )  # 实例化插件类
-                        else:
-                            obj = plugin_cls(
-                                context=self.context,
-                            )  # 实例化插件类
+                        obj = self._instantiate_plugin(
+                            plugin_cls,
+                            plugin_config,
+                        )  # 实例化插件类
 
                     plugin_logger = logging.LoggerAdapter(
                         logger, {"plugin_name": metadata.name or root_dir_name}
@@ -1905,82 +2162,11 @@ class PluginManager:
 
                 assert metadata.module_path, f"插件 {metadata.name} 模块路径为空"
 
-                full_names = []
-                for handler in star_handlers_registry.get_handlers_by_module_name(
-                    metadata.module_path,
-                ):
-                    full_names.append(handler.handler_full_name)
+                self._apply_command_permissions(metadata, alter_cmd, plugin_logger)
 
-                    # Apply only explicitly saved, valid command permissions.
-                    if (
-                        metadata.name in alter_cmd
-                        and handler.handler_name in alter_cmd[metadata.name]
-                    ):
-                        cmd_type = alter_cmd[metadata.name][handler.handler_name].get(
-                            "permission",
-                        )
-                        if cmd_type not in COMMAND_PERMISSION_TYPES:
-                            continue
-                        found_permission_filter = False
-                        for filter_ in handler.event_filters:
-                            if isinstance(filter_, PermissionTypeFilter):
-                                filter_.permission_type = COMMAND_PERMISSION_TYPES[
-                                    cmd_type
-                                ]
-                                found_permission_filter = True
-                                break
-                        if not found_permission_filter:
-                            handler.event_filters.append(
-                                PermissionTypeFilter(
-                                    COMMAND_PERMISSION_TYPES[cmd_type],
-                                ),
-                            )
+                await self._initialize_plugin(metadata)
 
-                        plugin_logger.debug(
-                            f"Inserted permission filter {cmd_type} into "
-                            f"{metadata.name}.{handler.handler_name}.",
-                        )
-
-                metadata.star_handler_full_names = full_names
-
-                # 执行 initialize() 方法
-                if hasattr(metadata.star_cls, "initialize") and metadata.star_cls:
-                    with (
-                        plugin_scope(metadata.plugin_id),
-                        self.context.service._lifecycle(metadata),
-                    ):
-                        await metadata.star_cls.initialize()
-
-                metadata.initialized = (
-                    metadata.activated and metadata.star_cls is not None
-                )
-
-                # 触发插件加载事件
-                handlers = star_handlers_registry.get_handlers_by_event_type(
-                    EventType.OnPluginLoadedEvent,
-                )
-                for handler in handlers:
-                    handler_plugin = star_map.get(handler.handler_module_path)
-                    handler_plugin_name = (
-                        handler_plugin.name if handler_plugin else None
-                    ) or handler.handler_module_path
-                    try:
-                        logger.info(
-                            f"hook(on_plugin_loaded) -> {handler_plugin_name} - {handler.handler_name}",
-                            extra={"plugin_name": handler_plugin_name},
-                        )
-                        with (
-                            plugin_scope(
-                                handler_plugin.plugin_id if handler_plugin else None
-                            ),
-                            self.context.service._lifecycle(),
-                        ):
-                            await handler.handler(metadata)
-                    except Exception:
-                        logger.error(
-                            traceback.format_exc(),
-                            extra={"plugin_name": handler_plugin_name},
-                        )
+                await self._notify_plugin_loaded(metadata)
 
                 failed_record = self.failed_plugin_dict.get(root_dir_name)
                 if (
@@ -2001,40 +2187,16 @@ class PluginManager:
                     plugin_logger=plugin_logger,
                 )
 
-        if not specified_module_path and not specified_dir_name:
-            if recovered_plugins is not None or recovered_switches:
-                await sp.global_put("inactivated_plugins", sorted(inactivated_plugins))
-            inactivated_llm_tools = (
-                await self._migrate_legacy_plugin_tool_inactivation_state(
-                    inactivated_llm_tools,
-                    list(inactivated_plugins),
-                )
-            )
-        inactive_tool_names = set(inactivated_llm_tools)
-        for func_tool in llm_tools.func_list:
-            for concrete_tool in self._iter_concrete_llm_tools(func_tool):
-                owner = star_map.get(concrete_tool.handler_module_path)
-                scoped = settings.get(tool_ref(concrete_tool).key, {})
-                if owner is not None and not owner.activated:
-                    concrete_tool.active = False
-                elif "enabled" in scoped:
-                    concrete_tool.active = scoped["enabled"]
-                elif concrete_tool.name in inactive_tool_names:
-                    concrete_tool.active = False
-
-        # 清除 pip.main 导致的多余的 logging handlers
-        for handler in logging.root.handlers[:]:
-            logging.root.removeHandler(handler)
-        try:
-            await sync_command_configs()
-        except Exception as e:
-            logger.error(f"Failed to synchronize command configuration: {e!s}")
-            logger.error(traceback.format_exc())
-
-        self._rebuild_failed_plugin_info()
-        if has_load_error:
-            return False, self.failed_plugin_info
-        return True, None
+        return await self._flush_load_state(
+            specified_module_path=specified_module_path,
+            specified_dir_name=specified_dir_name,
+            recovered_plugins=recovered_plugins,
+            recovered_switches=recovered_switches,
+            inactivated_llm_tools=inactivated_llm_tools,
+            inactivated_plugins=inactivated_plugins,
+            settings=settings,
+            has_load_error=has_load_error,
+        )
 
     async def _cleanup_failed_plugin_install(
         self,
