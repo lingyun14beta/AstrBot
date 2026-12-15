@@ -4102,3 +4102,51 @@ async def test_load_passes_config_only_to_constructors_that_accept_it(
 
     assert (success, error) == (True, None)
     assert calls_path.read_text(encoding="utf-8").splitlines() == [expected_call]
+
+
+@pytest.mark.asyncio
+async def test_load_binds_legacy_plugin_handlers_through_shared_pipeline(
+    plugin_manager_pm: PluginManager,
+    resource_preferences,
+    plugin_namespace: Path,
+    monkeypatch,
+):
+    """Legacy class-detected plugins bind decorated handlers to their instance."""
+    module_path = "data.plugins.legacy_demo.main"
+    _write_plugin_directory(
+        plugin_namespace,
+        "legacy_demo",
+        {"name": "legacy_demo", "author": "Local", "version": "1.0.0"},
+        "from astrbot.api.event import filter\n\n"
+        "class Main:\n"
+        "    def __init__(self, context):\n"
+        "        self.context = context\n\n"
+        "    @filter.command('legacy')\n"
+        "    async def legacy_command(self, event):\n"
+        "        return event\n",
+    )
+    monkeypatch.setattr(
+        plugin_manager_pm,
+        "_get_plugin_modules",
+        lambda: [{"pname": "legacy_demo", "module": "main"}],
+    )
+    monkeypatch.setattr(star_manager_module, "sync_command_configs", AsyncMock())
+
+    success, error = await plugin_manager_pm.load(specified_dir_name="legacy_demo")
+
+    assert (success, error) == (True, None)
+    metadata = star_manager_module.star_map[module_path]
+    module = sys.modules[module_path]
+    assert metadata.star_cls_type is module.Main
+    assert metadata.star_cls is not None
+    assert metadata.initialized is True
+    assert metadata.star_cls.name == "legacy_demo"
+    handlers = star_manager_module.star_handlers_registry.get_handlers_by_module_name(
+        module_path,
+    )
+    command_handler = next(
+        handler for handler in handlers if handler.handler_name == "legacy_command"
+    )
+    assert isinstance(command_handler.handler, functools.partial)
+    assert command_handler.handler.func is module.Main.legacy_command
+    assert command_handler.handler.args == (metadata.star_cls,)

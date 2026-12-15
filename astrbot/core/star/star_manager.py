@@ -95,6 +95,34 @@ class _PluginLoadCandidate:
     error: Exception | None = None
 
 
+@dataclass(slots=True)
+class _LoadContext:
+    inactivated_llm_tools: list
+    settings: dict
+    alter_cmd: dict
+    recovered_plugins: list | None
+    recovered_switches: dict[str, bool]
+    inactivated_plugins: set[str]
+    has_load_error: bool = False
+
+    def is_plugin_disabled(self, path: str, plugin_id: str) -> bool:
+        """Apply a previous build's plugin switch before instantiating it.
+
+        Args:
+            path: Module path used by the original plugin switch list.
+            plugin_id: Plugin identifier used by the previous build.
+
+        Returns:
+            Whether the plugin should remain disabled.
+        """
+        enabled = self.recovered_switches.get(plugin_id)
+        if enabled is True:
+            self.inactivated_plugins.discard(path)
+        elif enabled is False:
+            self.inactivated_plugins.add(path)
+        return path in self.inactivated_plugins
+
+
 class PluginDependencyInstallError(Exception):
     """Raised when plugin dependency installation fails."""
 
@@ -1535,13 +1563,11 @@ class PluginManager:
 
             return result
 
-    async def _read_load_state(self):
+    async def _read_load_state(self) -> _LoadContext:
         """Read persisted plugin state and settings for a load pass.
 
         Returns:
-            A tuple of inactive LLM tools, settings, command permissions,
-            recovered plugins, recovered switches, inactive plugin paths, and
-            the plugin-disabled predicate.
+            The shared state for this load pass.
         """
         stored_inactive_plugins = await sp.global_get("inactivated_plugins", None)
         inactivated_llm_tools = await legacy_setting("inactivated_llm_tools", [])
@@ -1565,31 +1591,13 @@ class PluginManager:
             }
         inactivated_plugins = set(stored_inactive_plugins or recovered_plugins or [])
 
-        def is_plugin_disabled(path: str, plugin_id: str) -> bool:
-            """Apply a previous build's plugin switch before instantiating it.
-
-            Args:
-                path: Module path used by the original plugin switch list.
-                plugin_id: Plugin identifier used by the previous build.
-
-            Returns:
-                Whether the plugin should remain disabled.
-            """
-            enabled = recovered_switches.get(plugin_id)
-            if enabled is True:
-                inactivated_plugins.discard(path)
-            elif enabled is False:
-                inactivated_plugins.add(path)
-            return path in inactivated_plugins
-
-        return (
-            inactivated_llm_tools,
-            settings,
-            alter_cmd,
-            recovered_plugins,
-            recovered_switches,
-            inactivated_plugins,
-            is_plugin_disabled,
+        return _LoadContext(
+            inactivated_llm_tools=inactivated_llm_tools,
+            settings=settings,
+            alter_cmd=alter_cmd,
+            recovered_plugins=recovered_plugins,
+            recovered_switches=recovered_switches,
+            inactivated_plugins=inactivated_plugins,
         )
 
     def _load_plugin_config(
@@ -1864,45 +1872,41 @@ class PluginManager:
 
     async def _flush_load_state(
         self,
+        load_context: _LoadContext,
         *,
         specified_module_path: str | None,
         specified_dir_name: str | None,
-        recovered_plugins: list | None,
-        recovered_switches: dict[str, bool],
-        inactivated_llm_tools: list,
-        inactivated_plugins: set[str],
-        settings: dict,
-        has_load_error: bool,
     ) -> tuple[bool, str | None]:
         """Persist load state, synchronize tools and commands, and report result.
 
         Args:
+            load_context: Shared state for this load pass.
             specified_module_path: Module path restriction for this load pass.
             specified_dir_name: Directory name restriction for this load pass.
-            recovered_plugins: Legacy disabled plugin list, if recovered.
-            recovered_switches: Legacy plugin switches recovered from settings.
-            inactivated_llm_tools: Persisted inactive tool names.
-            inactivated_plugins: Inactive plugin module paths.
-            settings: Resource settings used for tool activation.
-            has_load_error: Whether any plugin failed to load.
 
         Returns:
             The load result tuple of success and error message.
         """
         if not specified_module_path and not specified_dir_name:
-            if recovered_plugins is not None or recovered_switches:
-                await sp.global_put("inactivated_plugins", sorted(inactivated_plugins))
-            inactivated_llm_tools = (
+            if (
+                load_context.recovered_plugins is not None
+                or load_context.recovered_switches
+            ):
+                await sp.global_put(
+                    "inactivated_plugins",
+                    sorted(load_context.inactivated_plugins),
+                )
+            load_context.inactivated_llm_tools = (
                 await self._migrate_legacy_plugin_tool_inactivation_state(
-                    inactivated_llm_tools,
-                    list(inactivated_plugins),
+                    load_context.inactivated_llm_tools,
+                    list(load_context.inactivated_plugins),
                 )
             )
-        inactive_tool_names = set(inactivated_llm_tools)
+        inactive_tool_names = set(load_context.inactivated_llm_tools)
         for func_tool in llm_tools.func_list:
             for concrete_tool in self._iter_concrete_llm_tools(func_tool):
                 owner = star_map.get(concrete_tool.handler_module_path)
-                scoped = settings.get(tool_ref(concrete_tool).key, {})
+                scoped = load_context.settings.get(tool_ref(concrete_tool).key, {})
                 if owner is not None and not owner.activated:
                     concrete_tool.active = False
                 elif "enabled" in scoped:
@@ -1920,7 +1924,7 @@ class PluginManager:
             logger.error(traceback.format_exc())
 
         self._rebuild_failed_plugin_info()
-        if has_load_error:
+        if load_context.has_load_error:
             return False, self.failed_plugin_info
         return True, None
 
@@ -1943,27 +1947,17 @@ class PluginManager:
                 - error_message (str|None): 错误信息，成功时为 None
 
         """
-        (
-            inactivated_llm_tools,
-            settings,
-            alter_cmd,
-            recovered_plugins,
-            recovered_switches,
-            inactivated_plugins,
-            is_plugin_disabled,
-        ) = await self._read_load_state()
+        load_context = await self._read_load_state()
 
         plugin_modules = self._get_plugin_modules()
         if plugin_modules is None:
             return False, "未找到任何插件模块"
 
-        has_load_error = False
-
         candidates = self._plan_plugin_loads(
             plugin_modules,
             specified_module_path,
             specified_dir_name,
-            is_plugin_disabled,
+            load_context.is_plugin_disabled,
         )
         for candidate in candidates:
             root_dir_name = candidate.root_dir_name
@@ -1977,7 +1971,7 @@ class PluginManager:
             try:
                 if isinstance(candidate.error, PluginDependencyError):
                     raise candidate.error
-                if metadata_yaml and not is_plugin_disabled(
+                if metadata_yaml and not load_context.is_plugin_disabled(
                     path, metadata_yaml.plugin_id
                 ):
                     self._check_plugin_dependencies(metadata_yaml)
@@ -1994,7 +1988,7 @@ class PluginManager:
                     )
                 except Exception as e:
                     error_trace = traceback.format_exc()
-                    has_load_error = True
+                    load_context.has_load_error = True
                     self._record_plugin_failure(
                         root_dir_name=root_dir_name,
                         plugin_dir_path=plugin_dir_path,
@@ -2016,6 +2010,7 @@ class PluginManager:
                 if path in star_map:
                     # 通过 __init__subclass__ 注册插件
                     metadata = star_map[path]
+                    plugin_cls = metadata.star_cls_type
 
                     if metadata_yaml:
                         self._merge_manifest_metadata(metadata, metadata_yaml)
@@ -2024,80 +2019,6 @@ class PluginManager:
                             f"Failed to load metadata for plugin {root_dir_name}: "
                             f"{candidate.error!s}. Using default metadata.",
                         )
-
-                    plugin_logger = logging.LoggerAdapter(
-                        logger, {"plugin_name": metadata.name or root_dir_name}
-                    )
-
-                    if not ignore_version_check:
-                        is_valid, error_message = (
-                            self._validate_astrbot_version_specifier(
-                                metadata.astrbot_version,
-                            )
-                        )
-                        if not is_valid:
-                            raise PluginVersionUnsupportedError(
-                                error_message
-                                or "The plugin does not support the current AstrBot version."
-                            )
-
-                    plugin_logger.info(metadata)
-                    metadata.config = plugin_config
-                    plugin_id = metadata.plugin_id
-                    plugin_disabled = is_plugin_disabled(path, plugin_id)
-
-                    # inject class attributes before instantiation so __init__ can read them
-                    if metadata.star_cls_type:
-                        p_author, p_name = plugin_id.split("/")
-                        setattr(metadata.star_cls_type, "name", p_name)
-                        setattr(metadata.star_cls_type, "author", p_author)
-                        setattr(metadata.star_cls_type, "plugin_id", plugin_id)
-
-                    if not plugin_disabled:
-                        # 只有没有禁用插件时才实例化插件类
-                        with plugin_scope(plugin_id):
-                            if metadata.star_cls_type:
-                                metadata.star_cls = self._instantiate_plugin(
-                                    metadata.star_cls_type,
-                                    plugin_config,
-                                )
-
-                        if metadata.star_cls:
-                            setattr(metadata.star_cls, "name", p_name)
-                            setattr(metadata.star_cls, "author", p_author)
-                            setattr(metadata.star_cls, "plugin_id", plugin_id)
-                    else:
-                        metadata.star_cls = None
-                        plugin_logger.info("Plugin %s is disabled.", metadata.name)
-
-                    metadata.module = module
-                    metadata.root_dir_name = root_dir_name
-                    metadata.reserved = reserved
-
-                    assert metadata.module_path is not None, (
-                        f"插件 {metadata.name} 的模块路径为空。"
-                    )
-
-                    related_handlers = self._bind_handlers(metadata, plugin_disabled)
-
-                    # resolve_view() below reads `activated` to decide whether the
-                    # plugin is available, but that flag is only refreshed from
-                    # `inactivated_plugins` further down in this function. Sync it
-                    # first, otherwise the "disable then enable" path still sees the
-                    # previous False and rejects the view as unavailable.
-                    metadata.activated = not plugin_disabled
-
-                    self._resolve_plugin_views(
-                        metadata,
-                        related_handlers,
-                        plugin_disabled,
-                    )
-                    self._bind_llm_tools(
-                        metadata,
-                        plugin_disabled,
-                        inactivated_llm_tools,
-                    )
-
                 else:
                     # v3.4.0 以前的方式注册插件
                     plugin_logger.debug(
@@ -2112,46 +2033,86 @@ class PluginManager:
                         )
 
                     plugin_cls = getattr(module, classes[0])
-                    obj = None
                     if candidate.error is not None:
                         raise candidate.error
                     metadata = metadata_yaml
                     if metadata is None:
                         raise Exception(f"无法找到插件 {plugin_dir_path} 的元数据。")
-                    plugin_disabled = is_plugin_disabled(path, metadata.plugin_id)
-
-                    if not plugin_disabled:
-                        # 只有没有禁用插件时才实例化插件类
-                        obj = self._instantiate_plugin(
-                            plugin_cls,
-                            plugin_config,
-                        )  # 实例化插件类
-
-                    plugin_logger = logging.LoggerAdapter(
-                        logger, {"plugin_name": metadata.name or root_dir_name}
-                    )
-
-                    if not ignore_version_check:
-                        is_valid, error_message = (
-                            self._validate_astrbot_version_specifier(
-                                metadata.astrbot_version,
-                            )
-                        )
-                        if not is_valid:
-                            raise PluginVersionUnsupportedError(
-                                error_message
-                                or "The plugin does not support the current AstrBot version."
-                            )
-
-                    metadata.star_cls = obj
-                    metadata.config = plugin_config
-                    metadata.module = module
-                    metadata.root_dir_name = root_dir_name
-                    metadata.reserved = reserved
                     metadata.star_cls_type = plugin_cls
                     metadata.module_path = path
                     star_map[path] = metadata
                     star_registry.append(metadata)
+
+                plugin_logger = logging.LoggerAdapter(
+                    logger, {"plugin_name": metadata.name or root_dir_name}
+                )
+
+                if not ignore_version_check:
+                    is_valid, error_message = self._validate_astrbot_version_specifier(
+                        metadata.astrbot_version,
+                    )
+                    if not is_valid:
+                        raise PluginVersionUnsupportedError(
+                            error_message
+                            or "The plugin does not support the current AstrBot version."
+                        )
+
+                plugin_logger.info(metadata)
+                metadata.config = plugin_config
+                plugin_id = metadata.plugin_id
+                plugin_disabled = load_context.is_plugin_disabled(path, plugin_id)
+                p_author, p_name = plugin_id.split("/")
+
+                # inject class attributes before instantiation so __init__ can read them
+                if plugin_cls:
+                    setattr(plugin_cls, "name", p_name)
+                    setattr(plugin_cls, "author", p_author)
+                    setattr(plugin_cls, "plugin_id", plugin_id)
+
+                if not plugin_disabled:
+                    # 只有没有禁用插件时才实例化插件类
+                    with plugin_scope(plugin_id):
+                        if plugin_cls:
+                            metadata.star_cls = self._instantiate_plugin(
+                                plugin_cls,
+                                plugin_config,
+                            )
+
+                    if metadata.star_cls:
+                        setattr(metadata.star_cls, "name", p_name)
+                        setattr(metadata.star_cls, "author", p_author)
+                        setattr(metadata.star_cls, "plugin_id", plugin_id)
+                else:
+                    metadata.star_cls = None
+                    plugin_logger.info("Plugin %s is disabled.", metadata.name)
+
+                metadata.module = module
+                metadata.root_dir_name = root_dir_name
+                metadata.reserved = reserved
+
+                assert metadata.module_path is not None, (
+                    f"插件 {metadata.name} 的模块路径为空。"
+                )
+
+                related_handlers = self._bind_handlers(metadata, plugin_disabled)
+
+                # resolve_view() below reads `activated` to decide whether the
+                # plugin is available, but that flag is only refreshed from
+                # `inactivated_plugins` further down in this function. Sync it
+                # first, otherwise the "disable then enable" path still sees the
+                # previous False and rejects the view as unavailable.
+                metadata.activated = not plugin_disabled
+
+                self._resolve_plugin_views(
+                    metadata,
+                    related_handlers,
+                    plugin_disabled,
+                )
+                self._bind_llm_tools(
+                    metadata,
+                    plugin_disabled,
+                    load_context.inactivated_llm_tools,
+                )
 
                 # 禁用/启用插件
                 metadata.activated = not plugin_disabled
@@ -2162,7 +2123,11 @@ class PluginManager:
 
                 assert metadata.module_path, f"插件 {metadata.name} 模块路径为空"
 
-                self._apply_command_permissions(metadata, alter_cmd, plugin_logger)
+                self._apply_command_permissions(
+                    metadata,
+                    load_context.alter_cmd,
+                    plugin_logger,
+                )
 
                 await self._initialize_plugin(metadata)
 
@@ -2177,7 +2142,7 @@ class PluginManager:
 
             except Exception as e:
                 errors = traceback.format_exc()
-                has_load_error = True
+                load_context.has_load_error = True
                 self._record_plugin_failure(
                     root_dir_name=root_dir_name,
                     plugin_dir_path=plugin_dir_path,
@@ -2188,14 +2153,9 @@ class PluginManager:
                 )
 
         return await self._flush_load_state(
+            load_context,
             specified_module_path=specified_module_path,
             specified_dir_name=specified_dir_name,
-            recovered_plugins=recovered_plugins,
-            recovered_switches=recovered_switches,
-            inactivated_llm_tools=inactivated_llm_tools,
-            inactivated_plugins=inactivated_plugins,
-            settings=settings,
-            has_load_error=has_load_error,
         )
 
     async def _cleanup_failed_plugin_install(
