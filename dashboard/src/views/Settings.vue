@@ -544,6 +544,7 @@ import { copyToClipboard } from '@/utils/clipboard';
 import { useI18n, useModuleI18n } from '@/i18n/composables';
 import { useTheme } from 'vuetify';
 import { PurpleTheme } from '@/theme/LightTheme';
+import { PurpleThemeDark } from '@/theme/DarkTheme';
 import { useCustomizerStore } from '@/stores/customizer';
 import { useToastStore } from '@/stores/toast';
 import { askForConfirmation, useConfirmDialog } from '@/utils/confirmDialog';
@@ -561,8 +562,12 @@ const getStoredColor = (key, fallback) => {
     return stored || fallback;
 };
 
-const primaryColor = ref(getStoredColor('themePrimary', PurpleTheme.colors.primary));
-const secondaryColor = ref(getStoredColor('themeSecondary', PurpleTheme.colors.secondary));
+const activeThemeDefaults = () =>
+    customizer.uiTheme === 'PurpleThemeDark' ? PurpleThemeDark.colors : PurpleTheme.colors;
+
+const primaryColor = ref(getStoredColor('themePrimary', activeThemeDefaults().primary));
+const secondaryColor = ref(getStoredColor('themeSecondary', activeThemeDefaults().secondary));
+let syncingThemeColors = false;
 
 const resolveThemes = () => {
     if (theme?.themes?.value) return theme.themes.value;
@@ -583,19 +588,38 @@ const applyThemeColors = (primary, secondary) => {
     });
 };
 
-applyThemeColors(primaryColor.value, secondaryColor.value);
+applyThemeColors(
+    getStoredColor('themePrimary', null),
+    getStoredColor('themeSecondary', null),
+);
 
 watch(primaryColor, (value) => {
-    if (!value) return;
+    if (!value || syncingThemeColors) return;
     localStorage.setItem('themePrimary', value);
-    applyThemeColors(value, secondaryColor.value);
-});
+    applyThemeColors(value, getStoredColor('themeSecondary', null));
+}, { flush: 'sync' });
 
 watch(secondaryColor, (value) => {
-    if (!value) return;
+    if (!value || syncingThemeColors) return;
     localStorage.setItem('themeSecondary', value);
-    applyThemeColors(primaryColor.value, value);
-});
+    applyThemeColors(getStoredColor('themePrimary', null), value);
+}, { flush: 'sync' });
+
+watch(
+    () => customizer.uiTheme,
+    () => {
+        const defaults = activeThemeDefaults();
+        syncingThemeColors = true;
+        if (!getStoredColor('themePrimary', null)) {
+            primaryColor.value = defaults.primary;
+        }
+        if (!getStoredColor('themeSecondary', null)) {
+            secondaryColor.value = defaults.secondary;
+        }
+        syncingThemeColors = false;
+    },
+    { flush: 'sync' },
+);
 
 const wfr = ref(null);
 const backupDialog = ref(null);
@@ -1159,11 +1183,29 @@ const openBackupDialog = () => {
 };
 
 const resetThemeColors = () => {
-    primaryColor.value = PurpleTheme.colors.primary;
-    secondaryColor.value = PurpleTheme.colors.secondary;
+    syncingThemeColors = true;
     localStorage.removeItem('themePrimary');
     localStorage.removeItem('themeSecondary');
-    applyThemeColors(primaryColor.value, secondaryColor.value);
+
+    const themes = resolveThemes();
+    if (themes) {
+        [
+            ['PurpleTheme', PurpleTheme],
+            ['PurpleThemeDark', PurpleThemeDark],
+        ].forEach(([name, source]) => {
+            const themeDef = themes[name];
+            if (!themeDef?.colors) return;
+            themeDef.colors.primary = source.colors.primary;
+            themeDef.colors.secondary = source.colors.secondary;
+            if (themeDef.colors.darkprimary) themeDef.colors.darkprimary = source.colors.darkprimary;
+            if (themeDef.colors.darksecondary) themeDef.colors.darksecondary = source.colors.darksecondary;
+        });
+    }
+
+    const defaults = activeThemeDefaults();
+    primaryColor.value = defaults.primary;
+    secondaryColor.value = defaults.secondary;
+    syncingThemeColors = false;
 };
 
 onMounted(async () => {
