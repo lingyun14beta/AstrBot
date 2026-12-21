@@ -406,6 +406,10 @@ const siteConfig = defineConfig({
                 ],
               },
               {
+                text: "WebUI 主题令牌",
+                link: "/webui-theme",
+              },
+              {
                 text: "接入平台适配器",
                 link: "/plugin-platform-adapter",
               },
@@ -709,6 +713,10 @@ const siteConfig = defineConfig({
                   { text: "2026-11-25", link: "/2026-11-25" },
                   { text: "2026-06-27", link: "/2026-06-27" },
                 ],
+              },
+              {
+                text: "WebUI Theme Tokens",
+                link: "/webui-theme",
               },
               {
                 text: "Platform Adapter Integration",

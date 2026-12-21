@@ -156,11 +156,13 @@ Global settings are under `System Settings` at the bottom of the sidebar:
 The page title and section navigation stay fixed while only the settings pane on the right scrolls.
 
 - `General`: timezone, external callback address, logs, cache, and the user experience improvement program. Below `Cache`, find `User Experience Improvement Program` and turn on `Disable User Experience Improvement Program` to stop uploading usage statistics.
-- `Appearance`: theme colors.
+- `Appearance`: theme colors, the sidebar chat entry, and custom CSS.
 - `Network`: HTTP proxy, Python package sources, and GitHub proxy. For the address to use when AstrBot runs in Docker, see [Deploy with Docker](../deploy/astrbot/docker.md).
 - `Security`: WebUI HTTPS, login rate limits, and TOTP.
 - `Maintenance`: backup, restore, diagnostic export, restart, and Reopen setup.
 - `OpenAPI`: developer access keys.
+
+**Custom CSS** is under `System Settings → Appearance → Custom CSS`. Enter CSS in the text box and select `Apply` to save and apply it immediately; select `Clear` to remove the saved CSS and turn the feature off. Custom CSS is stored only in the current browser's `localStorage`, is not synced across browsers or devices, and applies to the whole dashboard, including the login page and plugin pages. For the available theme tokens, `data-theme` selectors, and examples, see [WebUI Theme Tokens](../dev/webui-theme.md). If custom CSS makes the dashboard unusable, add `?safe=1` to the URL to temporarily disable it. Because the dashboard uses hash routing, the safest form is e.g. `http://localhost:6185/?safe=1`; adding `?safe=1` in the hash query is also supported. CSS cannot execute JavaScript, but it can hide or alter the interface and load external URLs, so only use CSS you trust.
 
 System configuration changes save automatically. Check for a successful save message and restart AstrBot if the page indicates that a restart is required.
 

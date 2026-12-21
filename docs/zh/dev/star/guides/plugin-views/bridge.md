@@ -396,6 +396,11 @@ button {
 
 bridge 只注入变量，不强制设置页面背景；聊天卡片可继续使用 `background: transparent`。现有 `themeColors.primary` / `secondary` 仍保留。需要额外逻辑时，所有 target 都使用 `bridge.onContext(({ isDark, themeColors, locale }) => { ... })`。
 
+WebUI 页面本身也使用同一组 `--astrbot-color-*` 令牌，见 [WebUI 主题令牌](../../../webui-theme.md)。
+
+> [!NOTE]
+> Bridge 与主 WebUI 使用同名令牌，但有两处细微差异：主 WebUI 的 `--astrbot-color-text-secondary` 由 `primaryText` 加透明度派生，Bridge 使用主题的 `secondaryText`；深色主题下主 WebUI 的 `--astrbot-color-border` 不保留颜色 alpha，Bridge 会保留。两者的视觉差异很小，但不应当作逐字节相同的颜色值使用。
+
 ## 视图元数据与国际化
 
 视图的默认标题、描述在 `metadata.yaml` 的 `views` 中定义。翻译放在 `.astrbot-plugin/i18n/<locale>.json` 的 `views.<name>` 下；`views` 与 `metadata`、`config` 并列。

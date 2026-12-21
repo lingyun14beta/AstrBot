@@ -396,6 +396,11 @@ button {
 
 The bridge only injects variables; it does not force a page background. Chat cards can keep `background: transparent`. Existing `themeColors.primary` / `secondary` remain available. All targets use `bridge.onContext(({ isDark, themeColors, locale }) => { ... })` when additional JavaScript behavior is needed.
 
+The WebUI itself uses the same `--astrbot-color-*` token names; see [WebUI Theme Tokens](../../../webui-theme.md).
+
+> [!NOTE]
+> The Bridge and the main WebUI share token names, but there are two subtle differences. The WebUI derives `--astrbot-color-text-secondary` from `primaryText` as an opacity variant, while the Bridge uses the theme's `secondaryText`. In dark mode, the WebUI's `--astrbot-color-border` drops the color's alpha, while the Bridge preserves it. The visual difference is small, but the two sources should not be treated as producing byte-for-byte identical colors.
+
 ## View metadata and localization {#view-metadata-and-internationalization}
 
 Define default view titles and descriptions under `views` in `metadata.yaml`. Put translations in `.astrbot-plugin/i18n/<locale>.json` under `views.<name>`, alongside the top-level `metadata` and `config` keys.
