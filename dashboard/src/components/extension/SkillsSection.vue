@@ -2395,7 +2395,7 @@ export default {
 }
 
 .skill-editor-dialog__actions {
-  border-top: 1px solid var(--v-theme-border);
+  border-top: 1px solid var(--astrbot-color-border);
   padding: 12px 22px;
 }
 
@@ -2501,7 +2501,7 @@ export default {
   max-height: min(88vh, 960px);
   border-radius: 24px;
   background: rgb(var(--v-theme-surface));
-  border: 1px solid var(--v-theme-border);
+  border: 1px solid var(--astrbot-color-border);
   outline: 1px solid rgba(var(--v-theme-primary), 0.1);
   outline-offset: -1px;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
@@ -2526,7 +2526,7 @@ export default {
 
 .skills-upload-dialog__description {
   max-width: 100%;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   line-height: 1.7;
   word-break: break-word;
   white-space: normal;
@@ -2554,7 +2554,7 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
-  border-top: 1px solid var(--v-theme-border);
+  border-top: 1px solid var(--astrbot-color-border);
   background: rgba(var(--v-theme-surface), 0.98);
 }
 
@@ -2576,7 +2576,7 @@ export default {
   border-radius: 16px;
   border: 1px solid rgba(var(--v-theme-primary), 0.18);
   background: rgba(var(--v-theme-surface), 0.96);
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   line-height: 1.6;
 }
 
@@ -2596,7 +2596,7 @@ export default {
   border-radius: 16px;
   border: 1px solid rgba(var(--v-theme-primary), 0.16);
   background: rgba(var(--v-theme-surface), 0.96);
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
 }
 
 .skills-upload-capability__icon {
@@ -2644,13 +2644,13 @@ export default {
 
 .skills-dropzone__subtitle {
   margin-top: 10px;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
 }
 
 .skills-dropzone__hint {
   margin-top: 8px;
   font-size: 13px;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   opacity: 0.82;
 }
 
@@ -2664,17 +2664,17 @@ export default {
 .skills-upload-summary__chip {
   background: rgba(var(--v-theme-surface), 0.96);
   border: 1px solid rgba(var(--v-theme-primary), 0.16);
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
 }
 
 .skills-upload-summary__chip--success {
   background: rgba(var(--v-theme-primary), 0.18);
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .skills-upload-summary__chip--error {
-  background: #f2e6e2;
-  color: #8b5d54;
+  background: color-mix(in srgb, var(--astrbot-color-error) 14%, transparent);
+  color: var(--astrbot-color-error);
 }
 
 .skills-upload-list {
@@ -2688,7 +2688,7 @@ export default {
 .skills-upload-list__header {
   padding: 14px 18px;
   border-bottom: 1px solid rgba(var(--v-theme-primary), 0.14);
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
   font-weight: 600;
 }
 
@@ -2710,14 +2710,14 @@ export default {
 
 .skills-upload-row__name {
   font-weight: 600;
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
   word-break: break-all;
 }
 
 .skills-upload-row__size {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   opacity: 0.82;
 }
 
@@ -2725,7 +2725,7 @@ export default {
   margin-top: 8px;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
 }
 
 .skills-upload-row__actions {
@@ -2743,28 +2743,28 @@ export default {
 .skills-status-chip--waiting {
   background: rgba(var(--v-theme-surface), 0.96);
   border: 1px solid rgba(var(--v-theme-primary), 0.16);
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
 }
 
 .skills-status-chip--uploading {
   background: rgba(var(--v-theme-primary), 0.14);
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .skills-status-chip--success {
   background: rgba(var(--v-theme-primary), 0.2);
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .skills-status-chip--error {
-  background: #f2e6e2;
-  color: #8a5a50;
+  background: color-mix(in srgb, var(--astrbot-color-error) 14%, transparent);
+  color: var(--astrbot-color-error);
 }
 
 .skills-status-chip--skipped {
   background: rgba(var(--v-theme-surface), 0.96);
   border: 1px solid rgba(var(--v-theme-primary), 0.16);
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
 }
 
 .skills-upload-empty {
@@ -2774,7 +2774,7 @@ export default {
   border: 1px dashed rgba(var(--v-theme-primary), 0.24);
   background: rgba(var(--v-theme-surface), 0.94);
   text-align: center;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
 }
 
 .payload-preview {

@@ -1243,8 +1243,8 @@ onUnmounted(() => {
 
 <style scoped>
 .settings-page {
-    --settings-border: rgba(17, 24, 39, 0.13);
-    --settings-divider: rgba(17, 24, 39, 0.09);
+    --settings-border: var(--astrbot-color-border);
+    --settings-divider: color-mix(in srgb, var(--astrbot-color-text) 9%, transparent);
     display: flex;
     flex-direction: column;
     width: min(100%, 940px);

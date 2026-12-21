@@ -459,7 +459,7 @@ const records = computed(() =>
 }
 .record-call-id {
   margin-left: auto;
-  font-family: monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 10px;
 }
 .record-body {
@@ -523,7 +523,7 @@ const records = computed(() =>
 .record-data pre,
 .record-markdown :deep(pre),
 .record-markdown :deep(code) {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 0.92em;
 }
 .record-markdown {

@@ -88,7 +88,7 @@ onMounted(async () => {
                   variant="text"
                   size="small"
                 >
-                  <v-icon size="18" :color="'rgb(var(--v-theme-primary))'">
+                  <v-icon size="18" :color="'var(--astrbot-color-primary)'">
                     {{ currentThemeIcon }}
                   </v-icon>
                   <v-tooltip activator="parent" location="top">

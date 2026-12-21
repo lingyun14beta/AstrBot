@@ -749,26 +749,25 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .stats-page {
-  --stats-bg: rgb(var(--v-theme-background));
-  --stats-surface: rgb(var(--v-theme-surface));
-  --stats-card: #f5f6f7;
-  --stats-text: rgb(var(--v-theme-on-surface));
-  --stats-muted: rgba(var(--v-theme-on-surface), 0.68);
-  --stats-subtle: rgba(var(--v-theme-on-surface), 0.56);
-  --stats-border: rgba(var(--v-theme-on-surface), 0.1);
-  --stats-border-strong: rgba(var(--v-theme-on-surface), 0.14);
-  --stats-soft: rgba(var(--v-theme-primary), 0.08);
-  --stats-soft-strong: rgba(var(--v-theme-primary), 0.14);
+  --stats-bg: var(--astrbot-color-background);
+  --stats-surface: var(--astrbot-color-surface);
+  --stats-card: color-mix(in srgb, var(--astrbot-color-text) 3%, var(--astrbot-color-surface));
+  --stats-text: var(--astrbot-color-text);
+  --stats-muted: color-mix(in srgb, var(--astrbot-color-text) 68%, transparent);
+  --stats-subtle: color-mix(in srgb, var(--astrbot-color-text) 56%, transparent);
+  --stats-border: color-mix(in srgb, var(--astrbot-color-text) 10%, transparent);
+  --stats-border-strong: color-mix(in srgb, var(--astrbot-color-text) 14%, transparent);
+  --stats-soft: color-mix(in srgb, var(--astrbot-color-primary) 8%, transparent);
+  --stats-soft-strong: color-mix(in srgb, var(--astrbot-color-primary) 14%, transparent);
   min-height: 100%;
   background: var(--stats-bg);
 }
 
 .stats-page.is-dark {
-  --stats-card: rgba(var(--v-theme-on-surface), 0.06);
-  --stats-border: rgba(var(--v-theme-on-surface), 0.14);
-  --stats-border-strong: rgba(var(--v-theme-on-surface), 0.18);
-  --stats-soft: rgba(var(--v-theme-primary), 0.12);
-  --stats-soft-strong: rgba(var(--v-theme-primary), 0.2);
+  --stats-border: color-mix(in srgb, var(--astrbot-color-text) 14%, transparent);
+  --stats-border-strong: color-mix(in srgb, var(--astrbot-color-text) 18%, transparent);
+  --stats-soft: color-mix(in srgb, var(--astrbot-color-primary) 12%, transparent);
+  --stats-soft-strong: color-mix(in srgb, var(--astrbot-color-primary) 20%, transparent);
 }
 
 .stats-shell {
@@ -777,7 +776,7 @@ onBeforeUnmount(() => {
   padding-left: 12px !important;
   padding-right: 12px !important;
   color: var(--stats-text);
-  font-family: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--astrbot-font-ui);
 }
 
 .stats-page.is-dark .metric-label,

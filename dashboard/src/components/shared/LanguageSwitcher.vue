@@ -4,7 +4,7 @@
       <v-btn
         v-bind="activatorProps"
         :variant="props.variant === 'header' ? 'flat' : 'text'"
-        :color="props.variant === 'header' ? 'var(--v-theme-surface)' : undefined"
+        :color="props.variant === 'header' ? 'var(--astrbot-color-surface)' : undefined"
         :rounded="props.variant === 'header' ? 'sm' : undefined"
         icon
         size="small"
@@ -12,7 +12,7 @@
       >
         <v-icon 
           size="18"
-          :color="props.variant === 'default' ? 'rgb(var(--v-theme-primary))' : undefined"
+          :color="props.variant === 'default' ? 'var(--astrbot-color-primary)' : undefined"
         >
           mdi-translate
         </v-icon>
@@ -89,7 +89,7 @@ const changeLanguage = async (langCode: string) => {
 
 .language-switcher--default:hover {
   transform: scale(1.05);
-  background: rgba(var(--v-theme-primary), 0.08) !important;
+  background: color-mix(in srgb, var(--astrbot-color-primary) 8%, transparent) !important;
 }
 
 /* Header变体样式 - 完全继承Vuetify和action-btn的默认样式 */

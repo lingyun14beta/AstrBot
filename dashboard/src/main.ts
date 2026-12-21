@@ -1,6 +1,7 @@
 import { createApp, watch } from 'vue';
 import { createPinia } from 'pinia';
 import App from './App.vue';
+import config from './config';
 import { router } from './router';
 import vuetify from './plugins/vuetify';
 import confirmPlugin from './plugins/confirmPlugin';
@@ -12,6 +13,9 @@ import { setupHttpClient } from './api/http';
 import { waitForRouterReadyInBackground } from './utils/routerReadiness.mjs';
 
 setupHttpClient();
+
+document.documentElement.dataset.theme =
+  config.uiTheme === 'PurpleThemeDark' ? 'dark' : 'light';
 
 /**
  * 挂载后初始化主题并注册全局系统主题监听器。
@@ -36,6 +40,7 @@ function setupThemeSync(pinia: ReturnType<typeof createPinia>) {
 
     // 2. 将 Vuetify 主题对齐到 store
     vuetify.theme.global.name.value = customizer.uiTheme;
+    document.documentElement.dataset.theme = customizer.uiTheme === 'PurpleThemeDark' ? 'dark' : 'light';
 
     // 3. 应用用户自定义色
     const storedPrimary = localStorage.getItem('themePrimary');
@@ -60,14 +65,17 @@ function setupThemeSync(pinia: ReturnType<typeof createPinia>) {
       customizer.uiTheme = uiTheme;
       localStorage.setItem('uiTheme', uiTheme);
       vuetify.theme.global.name.value = uiTheme;
+      document.documentElement.dataset.theme = uiTheme === 'PurpleThemeDark' ? 'dark' : 'light';
     });
 
     // 5. Sync the desktop window's appearance with the app theme, so the native
     //    vibrancy material matches the sidebar/header in both light and dark mode.
     const syncDesktopWindowTheme = () => {
+      const isDark = customizer.uiTheme === 'PurpleThemeDark';
+      document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
       const setWindowTheme = window.astrbotDesktop?.setWindowTheme;
       if (typeof setWindowTheme !== 'function') return;
-      setWindowTheme(customizer.uiTheme === 'PurpleThemeDark' ? 'dark' : 'light');
+      setWindowTheme(isDark ? 'dark' : 'light');
     };
     syncDesktopWindowTheme();
     watch(() => customizer.uiTheme, syncDesktopWindowTheme);

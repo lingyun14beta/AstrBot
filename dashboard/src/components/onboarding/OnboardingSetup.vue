@@ -1175,7 +1175,7 @@ onBeforeRouteLeave(() => !busy.value && !platformLoading.value && !isChatRunning
   font-size: 15px;
   border-radius: 16px;
   background: rgba(var(--v-theme-primary), 0.16);
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .message-bubble.bot {

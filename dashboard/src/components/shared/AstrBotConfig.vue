@@ -538,7 +538,7 @@ function toggleSection() {
 .config-title {
   font-weight: 600;
   font-size: 1rem;
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .config-section-head {
@@ -574,7 +574,7 @@ function toggleSection() {
 }
 
 .config-section-head--foldable:hover::before {
-  background-color: rgba(var(--v-theme-on-surface), 0.045);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 4.5%, transparent);
 }
 
 /* A folded group has no body, so its wrapper must not leave a strip below it. */
@@ -589,13 +589,13 @@ function toggleSection() {
 }
 
 .config-section-head--foldable:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
+  outline: 2px solid var(--astrbot-color-primary);
   outline-offset: 2px;
 }
 
 .config-section-head__chevron {
   margin-top: 4px;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   flex-shrink: 0;
 }
 
@@ -606,12 +606,12 @@ function toggleSection() {
 
 .config-hint {
   font-size: 0.75rem;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   margin-top: 2px;
 }
 
 .metadata-key, .property-key {
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  color: color-mix(in srgb, var(--astrbot-color-text) 45%, transparent);
   font-size: 0.82em;
   font-weight: normal;
   margin-left: 4px;
@@ -635,11 +635,11 @@ function toggleSection() {
 }
 
 .nested-container {
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid color-mix(in srgb, var(--astrbot-color-text) 10%, transparent);
   border-radius: 8px;
   padding: 12px;
   margin: 12px 0;
-  background-color: rgba(0, 0, 0, 0.02);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 2%, transparent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   /* Publish the padding so nested fold headers can make their hover highlight reach
      the border, and clip that highlight to the rounded corners. */
@@ -654,7 +654,7 @@ function toggleSection() {
 
 
 .property-link {
-  color: rgb(var(--v-theme-primary));
+  color: var(--astrbot-color-primary);
   font-size: 0.75rem;
   font-weight: 500;
   text-decoration: none;

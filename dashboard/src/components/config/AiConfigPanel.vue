@@ -456,7 +456,7 @@ function confirmRunnerChange() {
 .ai-config-panel__section--common {
   margin-top: 32px;
   padding-top: 28px;
-  border-top: 1px solid rgba(17, 24, 39, 0.09);
+  border-top: 1px solid var(--config-divider, color-mix(in srgb, var(--astrbot-color-text) 9%, transparent));
 }
 
 .ai-config-panel__section-heading {
@@ -523,7 +523,7 @@ function confirmRunnerChange() {
   gap: 14px;
   min-height: 88px;
   padding: 16px 18px;
-  border: 1px solid rgba(17, 24, 39, 0.13);
+  border: 1px solid var(--config-border, color-mix(in srgb, var(--astrbot-color-text) 13%, transparent));
   border-radius: var(--astrbot-radius-card);
   color: rgba(var(--v-theme-on-surface), 0.5);
   background: rgb(var(--v-theme-surface));
@@ -554,7 +554,7 @@ function confirmRunnerChange() {
 
 .runner-option-list {
   overflow: hidden;
-  border: 1px solid rgba(17, 24, 39, 0.13);
+  border: 1px solid var(--config-border, color-mix(in srgb, var(--astrbot-color-text) 13%, transparent));
   border-radius: var(--astrbot-radius-card);
 }
 
@@ -567,7 +567,7 @@ function confirmRunnerChange() {
   min-height: 64px;
   padding: 11px 14px;
   border: 0;
-  border-bottom: 1px solid rgba(17, 24, 39, 0.09);
+  border-bottom: 1px solid var(--config-divider, color-mix(in srgb, var(--astrbot-color-text) 9%, transparent));
   background: transparent;
   color: inherit;
   cursor: pointer;

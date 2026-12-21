@@ -10,7 +10,7 @@ html {
 
 .v-divider {
   opacity: 1;
-  border-color: rgba(var(--v-theme-borderLight), 0.36);
+  border-color: color-mix(in srgb, var(--astrbot-color-border) 36%, transparent);
 }
 
 .v-selection-control {
@@ -77,7 +77,7 @@ html {
 }
 
 pre, code, .markdown pre, .markdown code, .release-notes pre, .release-notes code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Helvetica Neue", monospace;
+  font-family: var(--astrbot-font-mono);
   color: var(--astrbot-code-color);
 }
 
@@ -148,11 +148,11 @@ pre, code, .markdown pre, .markdown code, .release-notes pre, .release-notes cod
 // Dark mode global overrides
 .v-theme--PurpleThemeDark {
   // Override code text color for dark mode
-  --astrbot-code-color: rgb(var(--v-theme-on-surface-variant));
+  --astrbot-code-color: var(--astrbot-color-text);
 
   // Soften flat primary buttons for dark mode
   .v-btn--variant-flat.bg-primary {
-    background-color: rgba(var(--v-theme-primary), 0.85) !important;
+    background-color: color-mix(in srgb, var(--astrbot-color-primary) 85%, transparent) !important;
   }
 
   // Timeline dots: use a muted version
@@ -162,19 +162,19 @@ pre, code, .markdown pre, .markdown code, .release-notes pre, .release-notes cod
 
   // Use a darker scrim for overlays and dialogs in dark mode.
   .v-overlay__scrim {
-    background-color: rgba(var(--v-theme-background), 0.72) !important;
+    background-color: color-mix(in srgb, var(--astrbot-color-background) 72%, transparent) !important;
     opacity: 1 !important;
   }
 
   // Ensure dialog/card surfaces use the dark surface color
   .v-overlay__content > .v-card {
-    background-color: rgb(var(--v-theme-surface)) !important;
+    background-color: var(--astrbot-color-surface) !important;
   }
 
   // Links inside markdown - slightly muted
   .markdown-content a,
   .markstream-vue a {
-    color: rgb(var(--v-theme-primary));
+    color: var(--astrbot-color-primary);
   }
 }
 

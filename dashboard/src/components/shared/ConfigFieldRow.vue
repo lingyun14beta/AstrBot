@@ -39,7 +39,7 @@ defineProps({
 }
 
 .config-row:hover {
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 3%, transparent);
 }
 
 .property-info {
@@ -49,12 +49,12 @@ defineProps({
 .property-name {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .property-hint {
   font-size: 0.75rem;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   margin-top: 2px;
 }
 

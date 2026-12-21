@@ -184,7 +184,7 @@ const getPermissionLabel = (permission?: string | null): string => {
 
 <style scoped>
 .param-table {
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid color-mix(in srgb, var(--astrbot-color-text) 6%, transparent);
   border-radius: 8px;
 }
 

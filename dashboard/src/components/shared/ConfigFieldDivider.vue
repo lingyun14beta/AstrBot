@@ -1,26 +1,17 @@
 <template>
-  <v-divider
-    class="config-field-divider"
-    :class="{ 'config-field-divider--dark': theme.current.value.dark }"
-  />
+  <v-divider class="config-field-divider" />
 </template>
-
-<script setup>
-import { useTheme } from 'vuetify'
-
-const theme = useTheme()
-</script>
 
 <style scoped>
 .config-field-divider {
   margin: 0 16px;
   max-width: calc(100% - 32px);
-  border-color: rgba(var(--v-theme-on-surface), 0.06);
+  border-color: color-mix(in srgb, var(--astrbot-color-text) 8%, transparent);
   opacity: 1;
 }
 
-.config-field-divider--dark {
-  border-color: rgba(var(--v-theme-on-surface), 0.14);
+:global(html[data-theme="dark"] .config-field-divider) {
+  border-color: color-mix(in srgb, var(--astrbot-color-text) 14%, transparent);
 }
 
 @media (max-width: 600px) {

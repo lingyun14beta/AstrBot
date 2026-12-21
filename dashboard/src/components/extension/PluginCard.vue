@@ -88,18 +88,14 @@ const author = computed(() => {
   container-type: inline-size;
   height: 100%;
   border-radius: var(--astrbot-radius-card);
-  --plugin-bg: #f5f6f8;
+  --plugin-bg: color-mix(in srgb, var(--astrbot-color-text) 3%, var(--astrbot-color-surface));
   background-color: var(--plugin-bg);
-  color: rgb(var(--v-theme-primaryText));
+  color: var(--astrbot-color-text);
   transition: background-color 0.16s ease;
 }
 
-.v-theme--PurpleThemeDark .plugin-card {
-  --plugin-bg: rgb(var(--v-theme-mcpCardBg));
-}
-
 .plugin-card:is(:hover, :focus-visible) {
-  background-color: color-mix(in srgb, var(--plugin-bg), black 4%);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 6%, var(--astrbot-color-surface));
 }
 
 .plugin-card :deep(.v-card__overlay) {

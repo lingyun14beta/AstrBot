@@ -1249,8 +1249,8 @@ onBeforeUnmount(() => {
 .trace-detail-meta-row > svg { flex: 0 0 auto; margin-top: 1px; }
 .trace-detail-meta-row > span { min-width: 0; }
 .trace-explorer :deep(button), .trace-explorer :deep(input), .trace-explorer :deep(select), .trace-explorer :deep(textarea), .trace-explorer :deep(.v-btn), .trace-explorer :deep(.v-chip), .trace-explorer :deep(.v-field), .trace-explorer :deep(.v-table) { font-family: inherit; }
-:global(.trace-tooltip) { font-family: system-ui, sans-serif; }
-:global(.trace-menu) { font-family: system-ui, sans-serif; }
+:global(.trace-tooltip) { font-family: var(--astrbot-font-ui); }
+:global(.trace-menu) { font-family: var(--astrbot-font-ui); }
 .trace-response-outline { background: rgba(var(--v-theme-on-surface), 0.035); border-radius: 6px; color: rgb(var(--v-theme-on-surface)); font-size: 12px; margin-top: 7px; overflow-wrap: anywhere; padding: 8px 10px; white-space: pre-wrap; }
 .trace-hover-name { text-decoration-line: underline; text-decoration-style: dotted; text-underline-offset: 4px; cursor: help; }
 .trace-handler-description { max-width: min(400px, calc(100vw - 48px)); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1274,7 +1274,7 @@ onBeforeUnmount(() => {
 .timeline-metadata-chip :deep(.v-chip__content) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-expansion-icon { color: var(--trace-muted); transition: transform 0.15s ease; }
 .timeline-expansion-icon.is-collapsed { transform: rotate(-90deg); }
-.trace-explorer { --trace-border: rgba(var(--v-theme-on-surface), 0.1); --trace-muted: rgba(var(--v-theme-on-surface), 0.58); --trace-control-background: rgba(var(--v-theme-on-surface), 0.06); font-family: system-ui, sans-serif; background: transparent; border: 0; border-radius: 0; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+.trace-explorer { --trace-border: rgba(var(--v-theme-on-surface), 0.1); --trace-muted: rgba(var(--v-theme-on-surface), 0.58); --trace-control-background: rgba(var(--v-theme-on-surface), 0.06); font-family: var(--astrbot-font-ui); background: transparent; border: 0; border-radius: 0; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
 .trace-explorer-toolbar { align-items: center; border-bottom: 1px solid var(--trace-border); display: flex; gap: 10px; min-height: 50px; padding: 8px 12px; }
 .trace-explorer-toolbar :deep(.v-btn) { background: var(--trace-control-background); height: 36px; }
 .trace-explorer-toolbar :deep(.v-btn__underlay) { display: none; }

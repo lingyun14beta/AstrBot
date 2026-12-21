@@ -225,7 +225,7 @@ function selectSource(value) {
   border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   border-radius: 24px !important;
   background: rgb(var(--v-theme-surface));
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--astrbot-font-ui);
 }
 
 .source-dialog__header {

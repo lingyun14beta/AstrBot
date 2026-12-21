@@ -292,11 +292,7 @@ const changePluginSource = () => {
 
 <style scoped>
 .update-chip {
-  color: #965015;
-}
-
-.v-theme--PurpleThemeDark .update-chip {
-  color: rgb(var(--v-theme-warning));
+  color: color-mix(in srgb, var(--astrbot-color-text) 45%, rgb(var(--v-theme-warning)));
 }
 
 .version:has(+ .update-chip) {

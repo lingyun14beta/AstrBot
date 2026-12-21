@@ -14,8 +14,7 @@
 
 .astrbot-markdown {
   color: inherit;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-family: var(--astrbot-font-ui);
 }
 
 .astrbot-markdown a {
@@ -190,9 +189,7 @@
   border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
   border-radius: 6px;
   overflow-x: auto;
-  font-family:
-    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-    "Liberation Mono", monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 85%;
   line-height: 1.45;
   tab-size: 4;

@@ -1370,7 +1370,7 @@ const updateDialogPluginLogo = computed(() => {
   margin-bottom: 10px;
   padding: 5px;
   border-radius: 5px;
-  background-color: #f5f5f5;
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 3%, var(--astrbot-color-surface));
 }
 
 .fab-button {
@@ -1439,12 +1439,6 @@ const updateDialogPluginLogo = computed(() => {
 .market-install-source__url {
   overflow-x: auto;
   white-space: nowrap;
-}
-</style>
-
-<style>
-.v-theme--PurpleThemeDark .extension-page .plugin-handler-item {
-  background-color: rgb(var(--v-theme-mcpCardBg));
 }
 </style>
 

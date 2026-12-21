@@ -554,10 +554,10 @@ watch(computerAccessRuntime, async (value, oldValue) => {
 .overview-greeting { font-size: clamp(22px, 2vw, 26px); line-height: 1.3; font-weight: 700; letter-spacing: -.4px; overflow-wrap: anywhere; }
 .overview-greeting span { display: inline-block; margin-inline-start: 8px; }
 .metrics-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
-.metric-card { --metric-color: var(--v-theme-primary); display: flex; align-items: flex-start; gap: 16px; padding: 20px; border-radius: 18px; background: rgba(var(--metric-color), .07); }
-.metric-card--info { --metric-color: var(--v-theme-info); }
-.metric-card--success { --metric-color: var(--v-theme-success); }
-.metric-icon, .panel-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: rgba(var(--metric-color, var(--v-theme-primary)), .09); color: rgb(var(--metric-color, var(--v-theme-primary))); }
+.metric-card { --metric-color: var(--astrbot-color-primary); display: flex; align-items: flex-start; gap: 16px; padding: 20px; border-radius: 18px; background: color-mix(in srgb, var(--metric-color) 7%, transparent); }
+.metric-card--info { --metric-color: rgb(var(--v-theme-info)); }
+.metric-card--success { --metric-color: rgb(var(--v-theme-success)); }
+.metric-icon, .panel-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--metric-color, var(--astrbot-color-primary)) 9%, transparent); color: var(--metric-color, var(--astrbot-color-primary)); }
 .metric-content { min-width: 0; }
 .metric-label { font-size: 14px; font-weight: 600; line-height: 1.5; }
 .metric-value { font-size: clamp(26px, 2.4vw, 30px); line-height: 1.25; font-weight: 700; margin: 6px 0; letter-spacing: -1px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

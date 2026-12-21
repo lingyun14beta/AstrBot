@@ -232,8 +232,8 @@ export default {
 
 <style scoped>
 .config-workspace {
-  --config-border: rgba(17, 24, 39, 0.13);
-  --config-divider: rgba(17, 24, 39, 0.09);
+  --config-border: color-mix(in srgb, var(--astrbot-color-text) 13%, transparent);
+  --config-divider: color-mix(in srgb, var(--astrbot-color-text) 9%, transparent);
   --config-form-divider: var(--config-divider);
   display: grid;
   grid-template-columns: 126px minmax(0, 1fr);

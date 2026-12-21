@@ -470,7 +470,7 @@ const memberHasElevatedAccess = computed(() => {
   border-radius: 6px;
   background: rgba(var(--v-theme-on-surface), 0.04);
   color: rgba(var(--v-theme-on-surface), 0.87);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 0.75rem;
   line-height: 1.5;
   white-space: pre-wrap;

@@ -1120,7 +1120,7 @@ onMounted(async () => {
               'action-btn',
               isChatPath ? 'chat-action-btn' : 'mr-4',
             ]"
-            :color="isChatPath ? undefined : 'var(--v-theme-surface)'"
+            :color="isChatPath ? undefined : 'var(--astrbot-color-surface)'"
             :variant="isChatPath ? 'text' : 'flat'"
             rounded="sm"
             icon
@@ -2045,7 +2045,7 @@ onMounted(async () => {
 }
 
 .top-header.chat-mode-header {
-  background: var(--astrbot-chrome-bg, #fdfcfc) !important;
+  background: var(--astrbot-chrome-bg, var(--astrbot-color-surface)) !important;
   border-bottom: 0;
   box-shadow: none !important;
 }
@@ -2504,7 +2504,7 @@ html {
 .top-header,
 .top-header.chat-mode-header,
 .top-header.chat-mode-header.chat-mode-header--dark {
-  background: var(--astrbot-chrome-bg, #f2f2f7) !important;
+  background: var(--astrbot-chrome-bg, var(--astrbot-color-surface)) !important;
   border-bottom: 0 !important;
   box-shadow: none !important;
 }

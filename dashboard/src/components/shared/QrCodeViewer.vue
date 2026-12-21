@@ -88,7 +88,7 @@ export default {
 }
 
 .qr-code-empty {
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--astrbot-color-text-secondary);
   font-size: 12px;
 }
 </style>

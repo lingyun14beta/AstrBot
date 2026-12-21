@@ -444,7 +444,7 @@ function hasVisibleItemsAfter(entries, currentIndex, entry) {
 }
 
 .entry-header:hover {
-  background-color: rgba(0, 0, 0, 0.02);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 2%, transparent);
 }
 
 .top-bar {
@@ -458,12 +458,12 @@ function hasVisibleItemsAfter(entries, currentIndex, entry) {
 .config-title {
   font-weight: 600;
   font-size: 1rem;
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .config-hint {
   font-size: 0.75rem;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   margin-top: 2px;
 }
 
@@ -479,7 +479,7 @@ function hasVisibleItemsAfter(entries, currentIndex, entry) {
 }
 
 .config-row:hover {
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 3%, transparent);
 }
 
 .property-info {
@@ -489,17 +489,17 @@ function hasVisibleItemsAfter(entries, currentIndex, entry) {
 .property-name {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .property-hint {
   font-size: 0.75rem;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   margin-top: 2px;
 }
 
 .entry-display-text {
-  color: var(--v-theme-primary);
+  color: var(--astrbot-color-primary);
   font-weight: 500;
 }
 
@@ -518,16 +518,16 @@ function hasVisibleItemsAfter(entries, currentIndex, entry) {
 }
 
 .config-divider {
-  border-color: rgba(0, 0, 0, 0.05);
+  border-color: color-mix(in srgb, var(--astrbot-color-text) 5%, transparent);
   margin: 0px 16px;
 }
 
 .nested-container {
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid color-mix(in srgb, var(--astrbot-color-text) 10%, transparent);
   border-radius: 8px;
   padding: 12px;
   margin: 12px 0;
-  background-color: rgba(0, 0, 0, 0.02);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 2%, transparent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 

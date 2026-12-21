@@ -82,7 +82,7 @@ defineExpose({ open });
 }
 
 .hint-item {
-  color: var(--v-theme-secondaryText, #666);
+  color: var(--astrbot-color-text-secondary);
   font-size: 12px;
   opacity: 0.7;
 }

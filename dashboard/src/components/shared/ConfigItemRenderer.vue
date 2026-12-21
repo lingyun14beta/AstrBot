@@ -169,7 +169,7 @@
       <VueMonacoEditor
         :theme="itemMeta?.editor_theme || 'vs-light'"
         :language="itemMeta?.editor_language || 'json'"
-        style="min-height: 100px; flex-grow: 1; border: 1px solid rgba(0, 0, 0, 0.1);"
+        style="min-height: 100px; flex-grow: 1; border: 1px solid color-mix(in srgb, var(--astrbot-color-text) 10%, transparent);"
         :value="modelValue"
         @update:value="emitUpdate"
       >

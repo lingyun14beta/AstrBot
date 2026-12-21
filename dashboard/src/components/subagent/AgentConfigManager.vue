@@ -188,7 +188,7 @@ onMounted(load);
 .agent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .agent-description { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .empty-state { text-align: center; padding: 48px 20px; }
-.json-editor :deep(textarea) { font-family: monospace; }
+.json-editor :deep(textarea) { font-family: var(--astrbot-font-mono); }
 @media (max-width: 959px) { .agent-grid { grid-template-columns: 1fr; } }
 @media (max-width: 599px) { .agent-header { flex-direction: column; } }
 </style>

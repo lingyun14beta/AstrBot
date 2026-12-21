@@ -322,7 +322,7 @@ const markIconFailed = (event) => {
 
 .plugin-hover-card__id {
   color: rgba(var(--v-theme-on-surface), 0.55);
-  font-family: monospace;
+  font-family: var(--astrbot-font-mono);
   overflow-wrap: anywhere;
 }
 

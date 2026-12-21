@@ -886,7 +886,7 @@ defineExpose({ open })
 
 <style scoped>
 .v-list-item {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid color-mix(in srgb, var(--astrbot-color-text) 8%, transparent);
 }
 
 .v-list-item:last-child {

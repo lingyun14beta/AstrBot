@@ -268,7 +268,7 @@ function getSpecialSubtype(value) {
 <template>
 
 
-  <v-card v-if="shouldShowSection()" style="margin-bottom: 16px; padding-bottom: 8px; background-color: rgb(var(--v-theme-background));"
+  <v-card v-if="shouldShowSection()" style="margin-bottom: 16px; padding-bottom: 8px; background-color: var(--astrbot-color-background);"
     rounded="md" variant="outlined">
     <v-card-text class="config-section" v-if="metadata[metadataKey]?.type === 'object'" style="padding-bottom: 8px;">
       <v-list-item-title class="config-title">
@@ -480,24 +480,24 @@ function getSpecialSubtype(value) {
 .config-title {
   /* font-weight: 600; */
   font-size: 1.3rem;
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .config-hint {
   font-size: 0.75rem;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   margin-top: 2px;
 }
 
 .config-hint :deep(a),
 .property-hint :deep(a) {
-  color: var(--v-theme-primary);
+  color: var(--astrbot-color-primary);
   text-decoration: underline;
 }
 
 .metadata-key,
 .property-key {
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  color: color-mix(in srgb, var(--astrbot-color-text) 45%, transparent);
   font-size: 0.82em;
   font-weight: normal;
   margin-left: 4px;
@@ -518,11 +518,11 @@ function getSpecialSubtype(value) {
 }
 
 .nested-container {
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid color-mix(in srgb, var(--astrbot-color-text) 10%, transparent);
   border-radius: 8px;
   padding: 12px;
   margin: 12px 0;
-  background-color: rgba(0, 0, 0, 0.02);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 2%, transparent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
@@ -534,7 +534,7 @@ function getSpecialSubtype(value) {
 }
 
 .config-row:hover {
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 3%, transparent);
 }
 
 .property-info {
@@ -544,12 +544,12 @@ function getSpecialSubtype(value) {
 .property-name {
   font-size: 0.875rem;
   /* font-weight: 600; */
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
 }
 
 .property-hint {
   font-size: 0.75rem;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   margin-top: 2px;
 }
 
@@ -567,7 +567,7 @@ function getSpecialSubtype(value) {
 }
 
 .config-divider {
-  border-color: rgba(0, 0, 0, 0.1);
+  border-color: color-mix(in srgb, var(--astrbot-color-text) 10%, transparent);
   margin-left: 24px;
 }
 
@@ -609,8 +609,8 @@ function getSpecialSubtype(value) {
 }
 
 .selected-plugins-full-width {
-  background-color: rgba(var(--v-theme-primary), 0.05);
-  border: 1px solid rgba(var(--v-theme-primary), 0.1);
+  background-color: color-mix(in srgb, var(--astrbot-color-primary) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--astrbot-color-primary) 10%, transparent);
   border-radius: 8px;
   padding: 12px;
 }
