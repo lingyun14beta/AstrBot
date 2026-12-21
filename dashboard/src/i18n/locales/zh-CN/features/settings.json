@@ -6,6 +6,18 @@
     "title": "在侧边栏显示 Chat 入口",
     "subtitle": "将顶部 Chat 入口移至侧边栏“系统”上方。桌面端点击后，主导航收窄为图标栏，旁边显示聊天会话列表；点击左箭头返回。仅保存在当前浏览器。"
   },
+  "customCss": {
+    "title": "自定义 CSS",
+    "subtitle": "使用 CSS 微调界面外观。仅保存在当前浏览器。",
+    "enabled": "启用自定义 CSS",
+    "placeholder": "/* 在此输入自定义 CSS */",
+    "apply": "应用",
+    "clear": "清空",
+    "hint": "点击「应用」后生效，仅保存在当前浏览器。若界面异常，请在地址栏后添加 ?safe=1 临时禁用。",
+    "applied": "自定义 CSS 已应用",
+    "cleared": "自定义 CSS 已清空",
+    "tooLarge": "自定义 CSS 超过 64 KB 上限，未应用。"
+  },
   "sections": {
     "general": {
       "title": "常规"

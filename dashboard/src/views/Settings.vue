@@ -148,6 +148,46 @@
                             </div>
                         </div>
 
+                        <div class="settings-list-card custom-css-card">
+                            <div class="custom-css-header">
+                                <div class="settings-item__label">
+                                    <div class="settings-item__title">{{ tm('customCss.title') }}</div>
+                                    <div class="settings-item__subtitle">{{ tm('customCss.subtitle') }}</div>
+                                </div>
+                                <div class="custom-css-toolbar">
+                                    <v-switch
+                                        :model-value="customCssEnabled"
+                                        @update:model-value="onCustomCssEnabledChange"
+                                        :label="tm('customCss.enabled')"
+                                        color="primary"
+                                        inset
+                                        hide-details
+                                        density="compact"
+                                    />
+                                    <span class="custom-css-count" :class="{ 'custom-css-count--error': customCssTooLarge }">
+                                        {{ customCssDraft.length }} / {{ customCssMaxLength }}
+                                    </span>
+                                </div>
+                            </div>
+                            <textarea
+                                v-model="customCssDraft"
+                                class="custom-css-textarea"
+                                :class="{ 'custom-css-textarea--error': customCssTooLarge }"
+                                spellcheck="false"
+                                :aria-label="tm('customCss.title')"
+                                :placeholder="tm('customCss.placeholder')"
+                            ></textarea>
+                            <div class="custom-css-actions">
+                                <v-btn color="primary" variant="tonal" size="small" :disabled="customCssTooLarge" @click="saveCustomCss">
+                                    {{ tm('customCss.apply') }}
+                                </v-btn>
+                                <v-btn variant="text" size="small" @click="clearCustomCss">
+                                    {{ tm('customCss.clear') }}
+                                </v-btn>
+                            </div>
+                            <div class="custom-css-hint">{{ tm('customCss.hint') }}</div>
+                        </div>
+
                     </div>
                 </section>
 
@@ -548,6 +588,12 @@ import { PurpleThemeDark } from '@/theme/DarkTheme';
 import { useCustomizerStore } from '@/stores/customizer';
 import { useToastStore } from '@/stores/toast';
 import { askForConfirmation, useConfirmDialog } from '@/utils/confirmDialog';
+import {
+    CUSTOM_CSS_MAX_LENGTH,
+    applyCustomCss,
+    readCustomCssPreferences,
+    saveCustomCssPreferences,
+} from '@/utils/customCss.mjs';
 
 const { tm } = useModuleI18n('features/settings');
 const { tm: tmMeta } = useModuleI18n('features/config-metadata');
@@ -568,6 +614,13 @@ const activeThemeDefaults = () =>
 const primaryColor = ref(getStoredColor('themePrimary', activeThemeDefaults().primary));
 const secondaryColor = ref(getStoredColor('themeSecondary', activeThemeDefaults().secondary));
 let syncingThemeColors = false;
+
+const customCssPreferences = readCustomCssPreferences();
+const customCssEnabled = ref(customCssPreferences.enabled);
+const customCssDraft = ref(customCssPreferences.css);
+const savedCustomCss = ref(customCssPreferences.css);
+const customCssMaxLength = CUSTOM_CSS_MAX_LENGTH;
+const customCssTooLarge = computed(() => customCssDraft.value.length > CUSTOM_CSS_MAX_LENGTH);
 
 const resolveThemes = () => {
     if (theme?.themes?.value) return theme.themes.value;
@@ -898,6 +951,34 @@ const showToast = (message, color = 'success') => {
         color,
         timeout: 3000
     });
+};
+
+const persistCustomCss = (css, enabled) => {
+    const preferences = { version: 1, enabled, css };
+    saveCustomCssPreferences(preferences);
+    savedCustomCss.value = css;
+    applyCustomCss(preferences);
+};
+
+const saveCustomCss = () => {
+    if (customCssTooLarge.value) {
+        showToast(tm('customCss.tooLarge'), 'error');
+        return;
+    }
+    persistCustomCss(customCssDraft.value, customCssEnabled.value);
+    showToast(tm('customCss.applied'));
+};
+
+const clearCustomCss = () => {
+    customCssDraft.value = '';
+    customCssEnabled.value = false;
+    persistCustomCss('', false);
+    showToast(tm('customCss.cleared'));
+};
+
+const onCustomCssEnabledChange = (value) => {
+    customCssEnabled.value = Boolean(value);
+    persistCustomCss(savedCustomCss.value, customCssEnabled.value);
 };
 
 const formatDate = (value) => {
@@ -1708,6 +1789,96 @@ onUnmounted(() => {
 .color-controls :deep(.v-btn) {
     flex: 0 0 auto;
     white-space: nowrap;
+}
+
+.custom-css-card {
+    padding: 16px;
+}
+
+.custom-css-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 18px;
+    margin-bottom: 14px;
+}
+
+.custom-css-header .settings-item__label {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.custom-css-toolbar {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.custom-css-toolbar :deep(.v-switch) {
+    flex: 0 0 auto;
+}
+
+.custom-css-toolbar :deep(.v-switch .v-label) {
+    font-size: 0.78rem;
+    opacity: 0.84;
+}
+
+.custom-css-count {
+    color: color-mix(in srgb, var(--astrbot-color-text) 56%, transparent);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.custom-css-count--error {
+    color: var(--astrbot-color-error);
+}
+
+.custom-css-textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 200px;
+    padding: 12px;
+    border: 1px solid var(--astrbot-color-border);
+    border-radius: var(--astrbot-radius-control);
+    outline: none;
+    background: var(--astrbot-color-surface);
+    color: var(--astrbot-color-text);
+    font: 0.8rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    resize: vertical;
+    tab-size: 2;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.custom-css-textarea:focus {
+    border-color: var(--astrbot-color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--astrbot-color-primary) 18%, transparent);
+}
+
+.custom-css-textarea::placeholder {
+    color: color-mix(in srgb, var(--astrbot-color-text) 42%, transparent);
+}
+
+.custom-css-textarea--error {
+    border-color: var(--astrbot-color-error);
+}
+
+.custom-css-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.custom-css-hint {
+    margin-top: 10px;
+    color: color-mix(in srgb, var(--astrbot-color-text) 60%, transparent);
+    font-size: 0.72rem;
+    line-height: 1.5;
 }
 
 .settings-section__content :deep(.storage-cleanup-panel) {

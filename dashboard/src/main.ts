@@ -11,11 +11,27 @@ import '@/scss/style.scss';
 import print from 'vue3-print-nb';
 import { setupHttpClient } from './api/http';
 import { waitForRouterReadyInBackground } from './utils/routerReadiness.mjs';
+import {
+  CUSTOM_CSS_STORAGE_KEY,
+  applyCustomCss,
+  isCustomCssSafeMode,
+  readCustomCssPreferences,
+} from './utils/customCss.mjs';
 
 setupHttpClient();
 
 document.documentElement.dataset.theme =
   config.uiTheme === 'PurpleThemeDark' ? 'dark' : 'light';
+const customCssSafeMode = isCustomCssSafeMode();
+const applyStoredCustomCss = () => {
+  applyCustomCss(readCustomCssPreferences(), { safeMode: customCssSafeMode });
+};
+applyStoredCustomCss();
+window.addEventListener('storage', (event) => {
+  if (event.key === CUSTOM_CSS_STORAGE_KEY || event.key === null) {
+    applyStoredCustomCss();
+  }
+});
 
 /**
  * 挂载后初始化主题并注册全局系统主题监听器。

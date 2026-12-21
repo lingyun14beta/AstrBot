@@ -6,6 +6,18 @@
     "title": "Show Chat in the sidebar",
     "subtitle": "Move the top Chat entry above System in the sidebar. On desktop, opening Chat narrows navigation to an icon rail alongside chat sessions. Use the left arrow to return. Saved only in this browser."
   },
+  "customCss": {
+    "title": "Custom CSS",
+    "subtitle": "Fine-tune the interface with CSS. Saved only in this browser.",
+    "enabled": "Enable custom CSS",
+    "placeholder": "/* Write custom CSS here */",
+    "apply": "Apply",
+    "clear": "Clear",
+    "hint": "Takes effect after clicking Apply and is saved only in this browser. If the interface breaks, add ?safe=1 to the address to temporarily disable it.",
+    "applied": "Custom CSS applied",
+    "cleared": "Custom CSS cleared",
+    "tooLarge": "Custom CSS exceeds the 64 KB limit and was not applied."
+  },
   "sections": {
     "general": {
       "title": "General"
