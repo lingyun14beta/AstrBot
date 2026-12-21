@@ -2,7 +2,7 @@
 
 The WebUI keeps `data-theme="light"` or `data-theme="dark"` on the root `<html>` element and exposes a set of `--astrbot-color-*` CSS tokens on `:root`. These tokens map the active Vuetify theme and update automatically when you:
 
-- change the theme mode under System Settings → Appearance (Light / Dark / Follow system);
+- change the theme mode from the top-right ⋮ menu: Theme → Light Mode / Dark Mode / Follow System;
 - change the theme colors (primary / secondary) under System Settings → Appearance;
 - initialize the page or switch themes.
 
