@@ -162,7 +162,6 @@
         :visible="showCommandSuggestion"
         :commands="filteredCommands"
         :selected-index="selectedCommandIndex"
-        :is-dark="isDark"
         @select="handleCommandSelect"
         @update-selected-index="selectedCommandIndex = $event"
       />
@@ -1070,7 +1069,7 @@ defineExpose({
   padding: 0 16px;
   background-color: transparent;
   position: relative;
-  border-top: 1px solid var(--v-theme-border);
+  border-top: 1px solid var(--astrbot-color-border);
   flex-shrink: 0;
 }
 
@@ -1082,11 +1081,7 @@ defineExpose({
 }
 
 .input-area.is-dark .input-action-btn:not(.v-btn--disabled) {
-  background-color: color-mix(
-    in srgb,
-    rgb(var(--v-theme-primary)) 85%,
-    #000
-  ) !important;
+  background-color: color-mix(in srgb, var(--astrbot-color-primary) 85%, transparent) !important;
 }
 
 .input-icon-btn {
@@ -1137,16 +1132,10 @@ defineExpose({
   display: flex;
   flex-direction: column;
   padding: 8px 14px !important;
-  border: 1px solid #d9d9d9;
-  border-radius: 20px !important;
-  background: #fff !important;
+  border: 1px solid var(--astrbot-color-border);
+  border-radius: var(--astrbot-radius-card) !important;
+  background: var(--astrbot-color-surface) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
-}
-
-.input-area.is-dark .input-container {
-  border: 1px solid rgba(255, 255, 255, 0.06) !important;
-  background: #242424 !important;
-  box-shadow: none !important;
 }
 
 .reply-preview,
@@ -1304,13 +1293,13 @@ defineExpose({
 }
 
 .reply-icon {
-  color: var(--v-theme-secondary);
+  color: var(--astrbot-color-secondary);
   flex-shrink: 0;
 }
 
 .reply-text {
   font-size: 13px;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

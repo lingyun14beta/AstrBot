@@ -176,7 +176,7 @@ onMounted(async () => {
 .result-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--v-theme-secondaryText);
+    color: var(--astrbot-color-text-secondary);
     margin-bottom: 6px;
     opacity: 0.8;
 }

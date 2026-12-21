@@ -2341,11 +2341,11 @@ async function stopCurrentSession() {
   /* Side panels live inside .chat-main, which already starts below the 40px
      window toolbar. Keep them flush with the content area's top edge. */
   --chat-panel-top-offset: 0px;
-  --chat-session-active-bg: rgba(var(--v-theme-on-surface), 0.05);
-  --chat-page-bg: #fdfcfc;
-  --chat-border: #f2f2f2;
-  --chat-muted: rgba(var(--v-theme-on-surface), 0.62);
-  --chat-section-label: rgba(var(--v-theme-on-surface), 0.48);
+  --chat-session-active-bg: color-mix(in srgb, var(--astrbot-color-text) 6%, transparent);
+  --chat-page-bg: var(--astrbot-color-background);
+  --chat-border: color-mix(in srgb, var(--astrbot-color-text) 6%, transparent);
+  --chat-muted: color-mix(in srgb, var(--astrbot-color-text) 62%, transparent);
+  --chat-section-label: color-mix(in srgb, var(--astrbot-color-text) 50%, transparent);
   --chat-content-width: 76%;
   --chat-content-max-width: 760px;
   /* Containing block for right panels positioned inside the chat area. */
@@ -2355,30 +2355,8 @@ async function stopCurrentSession() {
   min-height: 0;
   overflow: hidden;
   background: var(--chat-page-bg);
-  color: rgb(var(--v-theme-on-surface));
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
-    "Open Sans",
-    "Helvetica Neue",
-    sans-serif;
-}
-
-.chat-ui.is-dark {
-  --chat-session-active-bg: rgba(255, 255, 255, 0.08);
-  --chat-page-bg: rgb(var(--v-theme-background));
-  --chat-border: rgba(255, 255, 255, 0.1);
-  --chat-section-label: rgba(255, 255, 255, 0.5);
-}
-
-.chat-ui.is-dark .chat-sidebar {
-  border-right-color: rgba(255, 255, 255, 0.06);
+  color: var(--astrbot-color-text);
+  font-family: var(--astrbot-font-ui);
 }
 
 /* Match the shell's dynamic viewport sizing so the drawer's bottom (session list
@@ -2386,7 +2364,7 @@ async function stopCurrentSession() {
 .chat-sidebar {
   top: 0 !important;
   height: 100dvh !important;
-  background: var(--astrbot-chrome-bg, rgb(var(--v-theme-surface)));
+  background: var(--astrbot-chrome-bg, var(--astrbot-color-surface));
   border-right: 0;
   user-select: none;
 }
@@ -2408,7 +2386,7 @@ async function stopCurrentSession() {
 }
 
 .chat-sidebar.collapsed {
-  background: var(--astrbot-chrome-bg, rgb(var(--v-theme-surface)));
+  background: var(--astrbot-chrome-bg, var(--astrbot-color-surface));
   border-right: 0;
 }
 
@@ -2477,7 +2455,7 @@ async function stopCurrentSession() {
 /* A temporary (mobile) drawer floats above the page, so the vibrancy
    transparency would let content bleed through; keep it opaque instead. */
 :global(html[data-astrbot-desktop-platform='macos'] .chat-sidebar.v-navigation-drawer--temporary) {
-  background: var(--astrbot-chrome-bg, rgb(var(--v-theme-surface))) !important;
+  background: var(--astrbot-chrome-bg, var(--astrbot-color-surface)) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16) !important;
   z-index: 1007 !important;
 }
@@ -3056,7 +3034,7 @@ async function stopCurrentSession() {
 }
 
 .welcome-title {
-  font-family: "Outfit", "Noto Sans", sans-serif;
+  font-family: var(--astrbot-font-ui);
   font-size: 28px;
   font-weight: 800;
 }
@@ -3076,10 +3054,10 @@ async function stopCurrentSession() {
 .thread-selection-button {
   min-height: 34px;
   padding: 0 14px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
+  border: 1px solid color-mix(in srgb, var(--astrbot-color-text) 14%, transparent);
   border-radius: 999px;
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-on-surface));
+  background: var(--astrbot-color-surface);
+  color: var(--astrbot-color-text);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
   font-size: 13px;
   font-weight: 500;
@@ -3105,16 +3083,16 @@ async function stopCurrentSession() {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border: 1px solid color-mix(in srgb, var(--astrbot-color-text) 12%, transparent);
   border-radius: 50%;
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-on-surface));
+  background: var(--astrbot-color-surface);
+  color: var(--astrbot-color-text);
   cursor: pointer;
   pointer-events: auto;
 }
 
 .scroll-to-bottom:hover {
-  background: rgb(var(--v-theme-surface-variant));
+  background: color-mix(in srgb, var(--astrbot-color-text) 6%, var(--astrbot-color-surface));
 }
 
 .scroll-running-dots {

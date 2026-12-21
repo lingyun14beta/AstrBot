@@ -555,7 +555,11 @@ onBeforeUnmount(() => {
     flex-direction: column;
     height: 100%;
     width: 100%;
-    background: linear-gradient(135deg, rgba(103, 58, 183, 0.05) 0%, rgba(63, 81, 181, 0.05) 100%);
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--astrbot-color-primary) 5%, transparent) 0%,
+        color-mix(in srgb, var(--astrbot-color-secondary) 5%, transparent) 100%
+    );
 }
 
 .header-controls {
@@ -638,9 +642,9 @@ onBeforeUnmount(() => {
 
 .status-text {
     font-size: 24px;
-    color: var(--v-theme-on-surface);
+    color: var(--astrbot-color-text);
     margin-bottom: 40px;
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--astrbot-font-ui);
 }
 
 .messages-container {

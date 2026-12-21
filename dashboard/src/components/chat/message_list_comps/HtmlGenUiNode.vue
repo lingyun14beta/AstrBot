@@ -265,8 +265,7 @@ function buildHeadExtras(dark: boolean) {
   padding: 14px;
   background: rgba(var(--v-theme-on-surface), 0.035);
   color: rgba(var(--v-theme-on-surface), 0.86);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 12px;
   line-height: 1.55;
   tab-size: 2;

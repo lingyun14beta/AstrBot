@@ -75,7 +75,7 @@ export default {
 }
 
 .refs-container:hover {
-  background-color: rgba(103, 58, 183, 0.08);
+  background-color: color-mix(in srgb, var(--astrbot-color-primary) 8%, transparent);
 }
 
 .refs-avatars {
@@ -117,7 +117,7 @@ export default {
 .refs-more {
   margin-left: 6px;
   font-size: 11px;
-  color: var(--v-theme-secondaryText);
+  color: var(--astrbot-color-text-secondary);
   opacity: 0.7;
   font-weight: 500;
 }

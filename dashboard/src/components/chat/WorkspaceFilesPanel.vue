@@ -735,7 +735,7 @@ function formatSize(size: number) {
   padding: 12px 14px 20px;
   background: rgba(var(--v-theme-on-surface), 0.025);
   color: rgb(var(--v-theme-on-surface));
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 12px;
   line-height: 1.55;
   tab-size: 2;

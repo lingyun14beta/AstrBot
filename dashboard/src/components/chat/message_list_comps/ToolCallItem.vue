@@ -71,16 +71,16 @@ const toggleExpanded = () => {
 .tool-call-inline-details {
   margin-top: 6px;
   padding: 8px 10px;
-  border-left: 2px solid var(--v-theme-border);
+  border-left: 2px solid var(--astrbot-color-border);
   border-radius: 6px;
-  background-color: rgba(0, 0, 0, 0.02);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 2%, transparent);
   font-size: inherit;
   line-height: inherit;
 }
 
 .tool-call-inline-details.is-dark {
-  background-color: rgba(255, 255, 255, 0.04);
-  border-left-color: rgba(255, 255, 255, 0.15);
+  background-color: color-mix(in srgb, var(--astrbot-color-text) 4%, transparent);
+  border-left-color: color-mix(in srgb, var(--astrbot-color-text) 15%, transparent);
 }
 
 .tool-call-fade-enter-active,

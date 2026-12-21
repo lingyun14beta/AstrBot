@@ -2,7 +2,6 @@
   <div
     v-if="visible && filteredCommands.length > 0"
     class="command-suggestion-panel"
-    :class="{ 'is-dark': isDark }"
     :style="panelStyle"
   >
     <div class="command-suggestion-list">
@@ -38,7 +37,6 @@
     <div
       v-if="tooltip.visible"
       class="command-tooltip"
-      :class="{ 'is-dark': isDark }"
       :style="tooltipStyle"
     >
       {{ tooltip.text }}
@@ -63,7 +61,6 @@ interface Props {
   visible: boolean;
   commands: SuggestionCommand[];
   selectedIndex: number;
-  isDark: boolean;
   caretPosition?: { left: number; top: number } | null;
 }
 
@@ -151,21 +148,15 @@ function handleMouseLeave() {
 
 <style scoped>
 .command-suggestion-panel {
-  background: #ffffff;
-  border: 1px solid #e0e0e0;
-  border-radius: 12px;
+  background: var(--astrbot-color-surface);
+  border: 1px solid var(--astrbot-color-border);
+  border-radius: var(--astrbot-radius-control);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   max-height: 280px;
   width: 320px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-
-.command-suggestion-panel.is-dark {
-  background: #1e1e1e;
-  border-color: #404040;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
 .command-suggestion-list {
@@ -183,12 +174,7 @@ function handleMouseLeave() {
 
 .command-suggestion-item:hover,
 .command-suggestion-item.active {
-  background-color: rgba(var(--v-theme-primary), 0.1);
-}
-
-.is-dark .command-suggestion-item:hover,
-.is-dark .command-suggestion-item.active {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: color-mix(in srgb, var(--astrbot-color-primary) 10%, transparent);
 }
 
 .command-suggestion-main {
@@ -199,10 +185,10 @@ function handleMouseLeave() {
 }
 
 .command-name {
-  font-family: "Fira Code", "Consolas", monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 13px;
   font-weight: 600;
-  color: rgb(var(--v-theme-primary));
+  color: var(--astrbot-color-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -210,45 +196,31 @@ function handleMouseLeave() {
 
 .command-plugin {
   font-size: 11px;
-  color: #888;
-  background: rgba(0, 0, 0, 0.05);
+  color: var(--astrbot-color-text-secondary);
+  background: color-mix(in srgb, var(--astrbot-color-text) 5%, transparent);
   padding: 1px 6px;
   border-radius: 4px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.is-dark .command-plugin {
-  color: #aaa;
-  background: rgba(255, 255, 255, 0.08);
-}
-
 .command-description {
   font-size: 12px;
-  color: #666;
+  color: var(--astrbot-color-text-secondary);
   margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.is-dark .command-description {
-  color: #999;
-}
-
 .command-suggestion-hint {
   display: flex;
   gap: 12px;
   padding: 6px 12px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid color-mix(in srgb, var(--astrbot-color-text) 8%, transparent);
   font-size: 11px;
-  color: #aaa;
+  color: color-mix(in srgb, var(--astrbot-color-text) 52%, transparent);
   flex-shrink: 0;
-}
-
-.is-dark .command-suggestion-hint {
-  border-top-color: #333;
-  color: #666;
 }
 
 .command-suggestion-hint span {
@@ -261,22 +233,15 @@ function handleMouseLeave() {
 .command-tooltip {
   max-width: 360px;
   padding: 8px 12px;
-  background: #ffffff;
-  border: 1px solid #e0e0e0;
+  background: var(--astrbot-color-surface);
+  border: 1px solid var(--astrbot-color-border);
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   font-size: 13px;
-  color: #333;
+  color: var(--astrbot-color-text);
   line-height: 1.5;
   word-break: break-word;
   pointer-events: none;
   white-space: normal;
-}
-
-.command-tooltip.is-dark {
-  background: #2d2d2d;
-  border-color: #404040;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  color: #e0e0e0;
 }
 </style>

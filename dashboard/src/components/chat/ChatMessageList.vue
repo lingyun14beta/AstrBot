@@ -982,14 +982,10 @@ function formatDuration(seconds: number) {
 <style scoped>
 .chat-message-list {
   container: chat-messages / inline-size;
-  --chat-border: rgba(var(--v-border-color), 0.16);
-  --chat-muted: rgba(var(--v-theme-on-surface), 0.62);
+  --chat-border: color-mix(in srgb, var(--astrbot-color-text) 8%, transparent);
+  --chat-muted: color-mix(in srgb, var(--astrbot-color-text) 62%, transparent);
   width: 100%;
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.chat-message-list.is-dark {
-  --chat-border: rgba(255, 255, 255, 0.1);
+  color: var(--astrbot-color-text);
 }
 
 .messages-list {
@@ -1173,7 +1169,7 @@ function formatDuration(seconds: number) {
 }
 
 .message-bubble.user {
-  color: var(--v-theme-primaryText);
+  color: var(--astrbot-color-text);
   padding: 12px 18px;
   font-size: 15px;
   max-width: 100%;

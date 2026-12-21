@@ -118,7 +118,7 @@ const configurationError = computed(() =>
   margin: 8px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: monospace;
+  font-family: var(--astrbot-font-mono);
   font-size: 12px;
   line-height: 1.6;
 }
